@@ -43,6 +43,11 @@
   .up { color:var(--g); font-weight:700; } .dn { color:var(--r); font-weight:700; } .eq { color:var(--mute); }
   .find { width:100%; max-width:340px; border:2px solid var(--line); border-radius:10px; padding:9px 12px; font-size:14px; font-family:inherit; margin-bottom:10px; }
   .empty { color:var(--mute); padding:18px 0; text-align:center; }
+  .rep th, .rep td { border:1px solid #CBD5E1; text-align:center; padding:6px 6px; white-space:nowrap; }
+  .rep th { font-size:12px; line-height:1.35; white-space:normal; min-width:62px; vertical-align:middle; }
+  .rep th.i { background:#BDD7EE; color:#1F2937; } .rep th.a { background:#0070C0; color:#fff; } .rep th.b { background:#375623; color:#fff; }
+  .rep td.l { text-align:left; } .rep td.e { border-left:2px solid #1F2937; }
+  .ok { color:var(--g); font-weight:700; } .no { color:var(--r); font-weight:700; }
   @media (max-width:800px) { .half { grid-column:span 12; } .tiles { grid-template-columns:repeat(2,1fr); } .bar0 b { width:100%; } }
 </style>
 </head>
@@ -64,7 +69,7 @@
 <script>
 var D = <?!= data ?>;
 // column index in the "Tests" sheet
-var C = { ts: 0, type: 1, lang: 2, emp: 3, name: 4, dept: 5, deptOther: 6, team: 7, score: 8, total: 9, det: 10, sec: 11 };
+var C = { ts: 0, type: 1, lang: 2, emp: 3, name: 4, dept: 5, deptOther: 6, team: 7, score: 8, total: 9, det: 10, sec: 11, level: 12 };
 var lang = 'th', L = D.txt.th, find = '';
 var fDept = document.getElementById('fDept'), fLang = document.getElementById('fLang');
 document.getElementById('hl').src = 'data:image/webp;base64,' + D.helmet;
@@ -79,7 +84,10 @@ document.getElementById('bCsv').onclick = exportCsv;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function pct(n, d) { return d ? Math.round(n * 100 / d) : 0; }
-function deptName(r) { var n = L.deptO[r[C.dept] - 1] || '–'; return +r[C.dept] === L.deptO.length && r[C.deptOther] ? r[C.deptOther] : n; }
+function deptName(r) {   // code 9 = other: show what the person typed
+  var d = L.depts.filter(function (x) { return x.c === +r[C.dept]; })[0];
+  return +r[C.dept] === 9 && r[C.deptOther] ? r[C.deptOther] : d ? d.n : '–';
+}
 function chrome() {
   var keep = fDept.value;
   document.getElementById('ttl').textContent = L.dashTitle;
@@ -88,12 +96,12 @@ function chrome() {
   document.getElementById('bCsv').textContent = '⬇ ' + L.excel;
   document.getElementById('bRef').textContent = '↻ ' + L.refresh;
   document.getElementById('lkAdmin').textContent = '⚙️ ' + L.admin;
-  fDept.innerHTML = '<option value="">' + esc(L.allDept) + '</option>' + L.deptO.map(function (d, i) { return '<option value="' + (i + 1) + '">' + esc(d) + '</option>'; }).join('');
+  fDept.innerHTML = '<option value="">' + esc(L.allDept) + '</option>' + L.depts.map(function (d) { return '<option value="' + d.c + '">' + esc(d.n) + '</option>'; }).join('');
   fDept.value = keep;
 }
 function load() {
   document.getElementById('upd').textContent = '…';
-  google.script.run.withSuccessHandler(function (d) { if (d && d.rows) { ['rows', 'qs', 'sec', 'qsPost', 'secPost', 'split'].forEach(function (k) { D[k] = d[k]; }); } draw(); })
+  google.script.run.withSuccessHandler(function (d) { if (d && d.rows) { ['rows', 'qs', 'sec', 'qsPost', 'secPost', 'split', 'points', 'passShare'].forEach(function (k) { D[k] = d[k]; }); } draw(); })
     .withFailureHandler(function (err) { document.getElementById('upd').textContent = '⚠ ' + err.message; })
     .getTestDash();
 }
@@ -158,7 +166,7 @@ function draw() {
     return pair(esc(nm ? s.s + '. ' + nm[lang] : '–'), s.a.length ? right(pre, s.a) : null, s.b.length ? right(post, s.b) : null); }).join('') + '</div>';
 
   // by workshop
-  var depts = L.deptO.map(function (n, i) { return { n: n, P: P.filter(function (p) { return +p.row[C.dept] === i + 1; }) }; }).filter(function (d) { return d.P.length; });
+  var depts = L.depts.map(function (d) { return { n: d.n, P: P.filter(function (p) { return +p.row[C.dept] === d.c; }) }; }).filter(function (d) { return d.P.length; });
   h += '<div class="panel half"><h2>' + esc(L.byDept) + '</h2><div class="scroll"><table><tr><th>Workshop</th><th class="n">' + esc(L.pre) + '</th><th class="n">' + esc(L.post) + '</th><th class="n">' + esc(L.avg) + ' ' + esc(L.pre) + '</th><th class="n">' + esc(L.avg) + ' ' + esc(L.post) + '</th><th class="n">' + esc(L.change) + '</th></tr>' +
     depts.map(function (d) {
       var a = d.P.filter(function (p) { return p.pre; }).map(function (p) { return p.pre; }), b = d.P.filter(function (p) { return p.post; }).map(function (p) { return p.post; });
@@ -186,23 +194,75 @@ function draw() {
   document.getElementById('find').oninput = function (e) { find = e.target.value; listPeople(); };
   listPeople();
 }
-function listPeople() {
+// ---- score table: one row per employee with the latest pre-test and the latest post-test, points per section
+function num(v) { return v === null || v === '' || v == null ? '' : String(Math.round(v * 100) / 100); }
+function fill(t, o) { return String(t).replace(/\{(\w+)\}/g, function (m, k) { return o[k] == null ? '' : o[k]; }); }
+function secNums() {
+  var n = [];
+  D.qs.concat(D.qsPost).forEach(function (q) { if (n.indexOf(q.s) < 0) n.push(q.s); });
+  return n.sort(function (x, y) { return x - y; });
+}
+function side(type) {   // question list, points per question, full score and pass mark of one test
+  var qs = type === 'post' ? D.qsPost : D.qs, pt = D.points[type];
+  return { qs: qs, pt: pt, full: qs.length * pt, passAt: D.passShare[type] * qs.length * pt,
+           secFull: function (s) { return qs.filter(function (q) { return q.s === s; }).length * pt; } };
+}
+function secPts(r, sd, s) {
+  var d = String(r[C.det] || ''), n = 0;
+  sd.qs.forEach(function (q, i) { if (q.s === s && d.charAt(i) === '1') n++; });
+  return n * sd.pt;
+}
+function verdict(r, sd) {   // pass / not pass, or the understanding score in % when the test has no pass mark
+  if (!sd.passAt) return pct(r[C.score], r[C.total]) + '%';
+  return +r[C.score] >= sd.passAt ? 'Pass' : 'Not Pass';
+}
+function report() {
+  var map = {}, order = [], out = [];
+  D.rows.forEach(function (r) {
+    if (fDept.value && +r[C.dept] !== +fDept.value) return;
+    var k = String(r[C.emp]);
+    if (!map[k]) { map[k] = { pre: [], post: [] }; order.push(k); }
+    (r[C.type] === 'post' ? map[k].post : map[k].pre).push(r);
+  });
   var f = find.trim().toLowerCase();
-  var P = view.filter(function (p) { return !f || (p.emp + ' ' + p.row[C.name]).toLowerCase().indexOf(f) >= 0; });
-  function sc(r) { return r ? r[C.score] + '/' + r[C.total] : '–'; }
-  document.getElementById('plist').innerHTML = P.length ? '<table><tr><th>' + esc(L.emp) + '</th><th>' + esc(L.name) + '</th><th>Workshop</th><th>Team</th><th class="n">' + esc(L.pre) + '</th><th class="n">' + esc(L.post) + '</th><th class="n">' + esc(L.change) + '</th><th>' + esc(L.date) + '</th></tr>' +
-    P.slice().reverse().slice(0, 300).map(function (p) {
-      return '<tr><td>' + esc(p.emp) + '</td><td>' + esc(p.row[C.name]) + '</td><td>' + esc(deptName(p.row)) + '</td><td>' + esc(p.row[C.team]) + '</td><td class="n">' + sc(p.pre) + '</td><td class="n">' + sc(p.post) +
-        '</td><td class="n">' + (p.pre && p.post && +p.pre[C.total] !== +p.post[C.total] ? delta(avgPct([p.pre]), avgPct([p.post]), '%') : delta(p.pre ? +p.pre[C.score] : null, p.post ? +p.post[C.score] : null, ' ' + esc(L.pts))) + '</td><td>' + esc(p.row[C.ts]) + '</td></tr>';
-    }).join('') + '</table>' : '<div class="empty">' + esc(L.none) + '</div>';
+  order.forEach(function (k) {
+    var p = map[k], pre = p.pre[p.pre.length - 1] || null, post = p.post[p.post.length - 1] || null, row = post || pre;
+    if (f && (k + ' ' + row[C.name]).toLowerCase().indexOf(f) < 0) return;
+    out.push({ emp: k, row: row, n: (p.pre.length || '–') + ' / ' + (p.post.length || '–'), pre: pre, post: post });
+  });
+  return out;
+}
+function reportCells(x, S, A, B) {   // the values of one table row, in column order (without No.)
+  function half(r, sd) { return r ? S.map(function (s) { return num(secPts(r, sd, s)); }).concat([num(+r[C.score]), verdict(r, sd)]) : S.map(function () { return ''; }).concat(['', '']); }
+  return [deptName(x.row), L.posO[x.row[C.level] - 1] || '', x.emp, x.row[C.name], x.n].concat(half(x.pre, A), half(x.post, B));
+}
+function reportHead(S, A, B) {
+  function secs(sd, own, alt) { return S.map(function (s) { var nm = own[s] || alt[s]; return s + '. ' + (nm ? nm[lang] : '') + ' (' + fill(L.ptsN, { n: num(sd.secFull(s)) }) + ')'; }); }
+  function last(sd) { return sd.passAt ? 'Pass / Not Pass (>=' + num(sd.passAt) + ' ' + L.pts + ')' : L.und + ' (%)'; }
+  function tot(sd) { return L.sumPts + ' (' + fill(L.ptsN, { n: num(sd.full) }) + ')'; }
+  return { info: ['No.', 'Workshop', 'Level', L.emp, L.name, L.attempt + ' (' + L.pre + ' / ' + L.post + ')'], a: secs(A, D.sec, D.secPost).concat([tot(A), last(A)]), b: secs(B, D.secPost, D.sec).concat([tot(B), last(B)]) };
+}
+function listPeople() {
+  var R = report(), S = secNums(), A = side('pre'), B = side('post'), H = reportHead(S, A, B);
+  if (!R.length) { document.getElementById('plist').innerHTML = '<div class="empty">' + esc(L.none) + '</div>'; return; }
+  var h = '<table class="rep"><tr>' + H.info.map(function (t) { return '<th class="i" rowspan="2">' + esc(t) + '</th>'; }).join('') +
+    '<th class="a" colspan="' + H.a.length + '">' + esc(L.preScore) + '</th><th class="b" colspan="' + H.b.length + '">' + esc(L.postScore) + '</th></tr><tr>' +
+    H.a.map(function (t) { return '<th class="a">' + esc(t) + '</th>'; }).join('') + H.b.map(function (t) { return '<th class="b">' + esc(t) + '</th>'; }).join('') + '</tr>';
+  h += R.slice(0, 500).map(function (x, i) {
+    var c = reportCells(x, S, A, B), e1 = 5, e2 = 5 + H.a.length;
+    return '<tr><td>' + (i + 1) + '</td>' + c.map(function (v, j) {
+      var cls = (j === 0 || j === 1 || j === 3 ? 'l' : '') + (j === e1 || j === e2 ? ' e' : '') + (v === 'Pass' ? ' ok' : v === 'Not Pass' ? ' no' : '');
+      return '<td class="' + cls + '">' + esc(v) + '</td>';
+    }).join('') + '</tr>';
+  }).join('') + '</table>';
+  document.getElementById('plist').innerHTML = h;
 }
 function exportCsv() {
-  var rows = D.rows.filter(function (r) { return !fDept.value || +r[C.dept] === +fDept.value; });
-  var nq = D.qs.length >= D.qsPost.length ? D.qs : D.qsPost;   // with two question sets the columns are only numbered
-  var head = [L.date, L.pre + '/' + L.post, L.emp, L.name, 'Workshop', 'Team', L.pts, 'Total', '%'].concat(nq.map(function (_, i) { return 'Q' + (i + 1) + (D.split ? '' : ' ' + D.qs[i][lang]); }));
-  var out = [head].concat(rows.map(function (r) {
-    return [r[C.ts], r[C.type] === 'post' ? L.post : L.pre, '="' + r[C.emp] + '"', r[C.name], deptName(r), r[C.team], r[C.score], r[C.total], pct(r[C.score], r[C.total])]
-      .concat(nq.map(function (_, i) { var c = String(r[C.det] || '').charAt(i); return c === '1' ? '✓' : c === '0' ? '✗' : ''; }));
+  var R = report(), S = secNums(), A = side('pre'), B = side('post'), H = reportHead(S, A, B);
+  var top = H.info.map(function () { return ''; }).concat([L.preScore]).concat(H.a.slice(1).map(function () { return ''; })).concat([L.postScore]);
+  var out = [top, H.info.concat(H.a, H.b)].concat(R.map(function (x, i) {
+    var c = reportCells(x, S, A, B); c[2] = '="' + c[2] + '"';   // keep leading zeros of the employee ID in Excel
+    return [i + 1].concat(c);
   }));
   var csv = out.map(function (row) { return row.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
   var a = document.createElement('a');

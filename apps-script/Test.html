@@ -81,7 +81,7 @@ var POST = D.mode === 'post';
 var MASCOT = 'data:image/webp;base64,' + D.mascot;
 document.getElementById('hl').src = 'data:image/webp;base64,' + D.helmet;
 var lang = '', L, step = 0, t0 = Date.now(), res = null, full = '';   // full: employee ID that has used all its attempts
-var a = { emp: '', name: '', dept: null, deptOther: '', team: '', ans: {} };   // ans: question key -> position of the chosen option
+var a = { emp: '', name: '', pos: null, dept: null, deptOther: '', team: '', ans: {} };   // dept: workshop code (9 = other); ans: question key -> position of the chosen option
 var app = document.getElementById('app');
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -112,9 +112,11 @@ function render() {
   h += qwrap('emp', L.emp, '', '<input type="text" id="emp" inputmode="text" autocomplete="off" placeholder="' + esc(L.empPh) + '" value="' + esc(a.emp) + '">' +
     (full && full === a.emp.replace(/\s/g, '').toUpperCase() ? '<div class="lim">' + esc(fill(L.limit, { m: D.max })) + '</div>' : ''));
   h += qwrap('name', L.name, '', '<input type="text" id="name" autocomplete="name" value="' + esc(a.name) + '">');
-  h += qwrap('dept', L.dept, '', '<select id="dept" class="sel"><option value="">' + esc(L.pick) + '</option>' + L.deptO.map(function (o, i) {
-    return '<option value="' + i + '"' + (a.dept === i ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>' +
-    (a.dept === L.deptO.length - 1 ? '<input type="text" id="deptOther" style="margin-top:8px" placeholder="' + esc(L.deptPh) + '" value="' + esc(a.deptOther) + '">' : ''));
+  h += qwrap('dept', L.dept, '', '<select id="dept" class="sel"><option value="">' + esc(L.pick) + '</option>' + L.depts.map(function (d) {
+    return '<option value="' + d.c + '"' + (a.dept === d.c ? ' selected' : '') + '>' + esc(d.n) + '</option>'; }).join('') + '</select>' +
+    (a.dept === 9 ? '<input type="text" id="deptOther" style="margin-top:8px" placeholder="' + esc(L.deptPh) + '" value="' + esc(a.deptOther) + '">' : ''));
+  h += qwrap('pos', L.pos, '', '<select id="pos" class="sel"><option value="">—</option>' + L.posO.map(function (o, i) {
+    return '<option value="' + i + '"' + (a.pos === i ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>');
   h += qwrap('team', L.team, L.opt, '<input type="text" id="team" placeholder="' + esc(L.teamPh) + '" value="' + esc(a.team) + '">');
   var cur = null;
   D.qs.forEach(function (q, i) {
@@ -137,7 +139,9 @@ function summary() {
   var p = res.total ? Math.round(res.score * 100 / res.total) : 0;
   var col = p >= 80 ? '#16A34A' : p >= 50 ? '#F59E0B' : '#DC2626';
   var h = '<div class="sum"><img class="mascot" src="' + MASCOT + '" alt=""><div class="step">' + esc(title(lang)) + '</div><h2 style="margin-bottom:0">' + esc(L.score) + '</h2>' +
-    '<div class="ring" style="background:conic-gradient(' + col + ' 0 ' + p + '%,#E5E7EB ' + p + '% 100%)"><div><b>' + res.score + '/' + res.total + '</b><span>' + p + '%</span></div></div>';
+    '<div class="ring" style="background:conic-gradient(' + col + ' 0 ' + p + '%,#E5E7EB ' + p + '% 100%)"><div><b>' + res.score + '/' + res.total + '</b><span>' + p + '%</span></div></div>' +
+    (res.passAt ? '<div class="delta ' + (res.score >= res.passAt ? 'g' : 'r') + '" style="margin-bottom:4px">' + esc(res.score >= res.passAt ? '✅ ' + L.pass : '❌ ' + L.fail) + '</div><div class="tries" style="margin:0 0 6px">' + esc(fill(L.passAt, { n: res.passAt })) + '</div>'
+                 : '<div class="delta a" style="margin-bottom:4px">' + esc(L.und) + ' ' + p + '%</div>');
   var foot = '<div class="tries">' + esc(res.max ? fill(L.tries, { n: res.used, m: res.max }) : '') + '</div>' +
     '<div class="nav">' + (!res.max || res.used < res.max ? '<button class="btn s" data-retry="1">🔁 ' + esc(L.retry) + '</button>' : '') +
     '<button class="btn p" data-close="1">' + esc(L.close) + '</button></div></div>';
@@ -166,13 +170,15 @@ function missing() {
   var m = [];
   if (!a.emp || full === a.emp.replace(/\s/g, '').toUpperCase()) m.push('emp');
   if (!a.name) m.push('name');
-  if (a.dept === null || (a.dept === L.deptO.length - 1 && !a.deptOther)) m.push('dept');
+  if (a.pos === null) m.push('pos');
+  if (a.dept === null || (a.dept === 9 && !a.deptOther)) m.push('dept');
   D.qs.forEach(function (q) { if (a.ans[q.k] == null) m.push(q.k); });
   return m;
 }
 function redraw() { var y = window.scrollY; render(); window.scrollTo(0, y); }
 
 app.addEventListener('change', function (e) {
+  if (e.target.id === 'pos') { a.pos = e.target.value === '' ? null : +e.target.value; }
   if (e.target.id === 'dept') { keepText(); a.dept = e.target.value === '' ? null : +e.target.value; redraw(); }
   if (e.target.id === 'emp' && e.target.value.trim()) {   // tell the person early if this ID has no attempts left
     google.script.run.withSuccessHandler(function (r) {
@@ -209,7 +215,7 @@ app.addEventListener('click', function (e) {
         res = r; step = 2; render(); window.scrollTo(0, 0);
       })
       .withFailureHandler(function () { b.disabled = false; b.textContent = L.send; var msg = document.getElementById('msg'); msg.textContent = L.err; msg.style.display = 'block'; })
-      .submitTest({ type: D.mode, lang: lang, emp: a.emp, name: a.name, dept: a.dept + 1, deptOther: a.deptOther, team: a.team,
+      .submitTest({ type: D.mode, lang: lang, emp: a.emp, name: a.name, pos: a.pos + 1, dept: a.dept, deptOther: a.deptOther, team: a.team,
                     ans: ans, sec: Math.round((Date.now() - t0) / 1000) });
   }
 });

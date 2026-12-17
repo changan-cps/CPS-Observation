@@ -2,14 +2,17 @@
 // Pre-test: <web app URL>?page=pre     Post-test: <web app URL>?page=post     Results: <web app URL>?page=test
 // Admin: edit the questions in the "TestQuestions" sheet (pre-test) and the "TestQuestionsPost" sheet (post-test);
 // answers are stored in the "Tests" sheet. Pre and post are matched by employee ID.
-// The pre-test has 15 questions and the post-test has its own 30.
+// The pre-test has 15 questions (1 point each) and the post-test has its own 30 (0.5 point each): both are out of 15.
+// The post-test is passed at 80% (12 points); the pre-test has no pass mark, it shows the understanding score in %.
 // Each employee ID can take each test TEST_MAX times (a web app cannot see the visitor's IP address, so the limit is per employee ID); the latest attempt is the one that counts.
 //
 // Code.gs needs one line, as the first line inside doGet(e):
 //   var tp = e && e.parameter && e.parameter.page; if (tp === 'pre' || tp === 'post' || tp === 'test') return testPage_(e, tp);
 
 var TEST_MAX = { pre: 3, post: 3 };   // attempts per employee ID (0 = no limit)
-var TEST_HEAD = ['Timestamp', 'Type', 'Lang', 'EmpID', 'Name', 'Dept', 'DeptOther', 'Team', 'Score', 'Total', 'Detail', 'DurationSec'];
+var TEST_POINTS = { pre: 1, post: 0.5 };   // points per question
+var TEST_PASS = { pre: 0, post: 0.8 };     // pass mark as a share of the full score (0 = no pass mark)
+var TEST_HEAD = ['Timestamp', 'Type', 'Lang', 'EmpID', 'Name', 'Dept', 'DeptOther', 'Team', 'Score', 'Total', 'Detail', 'DurationSec', 'Level'];
 
 // Sections: [ภาษาไทย, 中文]
 var TEST_SEC = [
@@ -132,6 +135,8 @@ var TEST_TXT = {
     info: 'ข้อมูลผู้ทำแบบทดสอบ', emp: 'รหัสพนักงาน', empPh: 'เช่น 12345', name: 'ชื่อ-นามสกุล', sec: 'หมวด',
     pre: 'ก่อนเรียน', post: 'หลังเรียน', score: 'คะแนนของคุณ',
     preDone: 'บันทึกคะแนนก่อนเรียนแล้ว',
+    pass: 'ผ่าน', fail: 'ไม่ผ่าน', passAt: 'เกณฑ์ผ่าน {n} คะแนนขึ้นไป', und: 'เกณฑ์คะแนนความเข้าใจ',
+    attempt: 'ตอบครั้งที่', sumPts: 'รวมคะแนน', preScore: 'คะแนนแบบทดสอบก่อนเรียน', postScore: 'คะแนนแบบทดสอบหลังเรียน', ptsN: '{n} คะแนน',
     close: 'ปิด', retry: 'ทำแบบทดสอบอีกครั้ง', tries: 'ทำแล้ว {n}/{m} ครั้ง',
     limit: 'รหัสพนักงานนี้ทำแบบทดสอบครบ {m} ครั้งแล้ว ไม่สามารถทำซ้ำได้',
     bye: 'บันทึกคะแนนเรียบร้อยแล้ว', byeSub: 'ปิดหน้านี้ได้เลย ขอบคุณที่ทำแบบทดสอบ 🙏',
@@ -148,6 +153,8 @@ var TEST_TXT = {
     info: '答题人信息', emp: '工号', empPh: '例如：12345', name: '姓名', sec: '第',
     pre: '课前', post: '课后', score: '您的得分',
     preDone: '课前成绩已记录',
+    pass: '通过', fail: '未通过', passAt: '及格线 {n} 分及以上', und: '理解度得分',
+    attempt: '第几次作答', sumPts: '总分', preScore: '课前测试得分', postScore: '课后测试得分', ptsN: '{n} 分',
     close: '关闭', retry: '再测一次', tries: '已答 {n}/{m} 次',
     limit: '该工号已完成 {m} 次测试，不能再次作答',
     bye: '成绩已记录', byeSub: '可以关闭此页面，感谢您的参与 🙏',
@@ -159,8 +166,16 @@ var TEST_TXT = {
     refresh: '刷新', excel: '下载 Excel', admin: '管理 (Google Sheet)', pts: '分'
   }
 };
+// Workshop list of the tests, in the order shown. A number = that workshop of the survey (name from its "Questions" sheet:
+// 1 BS, 2 PS, 3 GA, 4 PT, 5 VI, 6 IQ, 7 CCM, 8 Office, 9 other); [code, ภาษาไทย, 中文] = a workshop only the tests have.
+// The code is what the "Tests" sheet stores, so never change or reuse a code; add new ones with the next free number.
+var TEST_DEPT = [1, 2, 3, 4, 5, 6, 7,
+  [10, 'Quality', 'Quality 质量'], [11, 'Safety', 'Safety 安全'], [12, 'HR', 'HR 人力资源'], [13, 'Admin', 'Admin 行政'], [14, 'IT', 'IT'],
+  [15, 'MBO', 'MBO'], [16, 'MFG Eng.', 'MFG Eng. 制造工程'], [17, 'PTD', 'PTD'], [18, 'PE', 'PE'],
+  8, 9];
+
 // wording reused from the "Questions" sheet of the survey
-var TEST_REUSE = ['dept', 'deptO', 'pick', 'deptPh', 'team', 'teamPh', 'opt', 'need', 'send', 'sending', 'err',
+var TEST_REUSE = ['pos', 'posO', 'dept', 'pick', 'deptPh', 'team', 'teamPh', 'opt', 'need', 'send', 'sending', 'err',
   'quizHint', 'quizGot', 'quizFix', 'quizAll'];
 
 function testPage_(e, page) {
@@ -192,7 +207,7 @@ function testSheet_(ss) {
     testHead_(sh, TEST_HEAD);
     sh.getRange('D:D').setNumberFormat('@');   // employee ID keeps leading zeros
     sh.getRange('K:K').setNumberFormat('@');   // 1/0 per question
-  }
+  } else if (sh.getLastColumn() < TEST_HEAD.length) testHead_(sh, TEST_HEAD);
   return sh;
 }
 
@@ -237,6 +252,9 @@ function testTxt_() {
     out[l] = {};
     Object.keys(TEST_TXT[l]).forEach(function (k) { out[l][k] = TEST_TXT[l][k]; });
     TEST_REUSE.forEach(function (k) { out[l][k] = cfg[l][k]; });
+    out[l].depts = TEST_DEPT.map(function (d) {
+      return typeof d === 'number' ? { c: d, n: cfg[l].deptO[d - 1] } : { c: d[0], n: d[l === 'cn' ? 2 : 1] };
+    });
   });
   return out;
 }
@@ -265,10 +283,10 @@ function submitTest(r) {
   lock.waitLock(15000);
   try {
     var ss = ss_(), qs = testBank_(ss, type).qs, ans = r.ans || {};
-    var score = 0, detail = '', wrong = [];
+    var score = 0, detail = '', wrong = [], pts = TEST_POINTS[type], passAt = TEST_PASS[type] * qs.length * pts;
     qs.forEach(function (q, i) {
       var a = q[lang], ok = String(ans[q.k] == null ? '' : ans[q.k]).trim() === a[1];
-      if (ok) score++; else wrong.push({ n: i + 1, q: a[0], a: a[1] });
+      if (ok) score += pts; else wrong.push({ n: i + 1, q: a[0], a: a[1] });
       detail += ok ? '1' : '0';
     });
     var sh = testSheet_(ss), pre = null, used = 0;
@@ -286,8 +304,8 @@ function submitTest(r) {
     sh.getRange(row, 4).setNumberFormat('@'); sh.getRange(row, 11).setNumberFormat('@');
     sh.getRange(row, 1, 1, TEST_HEAD.length).setValues([[new Date(), type, lang, emp, String(r.name || '').trim().slice(0, 80),
       +r.dept || '', String(r.deptOther || '').trim().slice(0, 80), String(r.team || '').trim().slice(0, 80),
-      score, qs.length, detail, +r.sec || 0]]);
-    return { type: type, score: score, total: qs.length, detail: detail, wrong: type === 'post' ? wrong : [],
+      score, qs.length * pts, detail, +r.sec || 0, +r.pos || '']]);
+    return { type: type, score: score, total: qs.length * pts, detail: detail, passAt: passAt, wrong: type === 'post' ? wrong : [],
       pre: type === 'post' ? pre : null, used: used + 1, max: max };
   } finally { lock.releaseLock(); }
 }
@@ -315,6 +333,7 @@ function testDash_() {
   });
   return {
     rows: v, txt: testTxt_(), sheet: ss.getUrl(), sec: bank.sec,
-    qs: texts(bank), secPost: pb.sec, qsPost: texts(pb), split: !pb.same   // split: the post-test has its own questions
+    qs: texts(bank), secPost: pb.sec, qsPost: texts(pb), split: !pb.same,   // split: the post-test has its own questions
+    points: TEST_POINTS, passShare: TEST_PASS
   };
 }
