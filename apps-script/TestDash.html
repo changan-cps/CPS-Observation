@@ -3,6 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
   :root { --navy:#0B1F8F; --blue:#2563EB; --ink:#1F2937; --mute:#6B7280; --line:#E5E7EB; --g:#16A34A; --a:#F59E0B; --r:#DC2626; --soft:#EEF2FF; --pre:#9CA3C9; }
   * { box-sizing:border-box; }
@@ -80,7 +81,7 @@ document.getElementById('lkDash').href = D.url + '?page=dash';
 fLang.onchange = function () { lang = fLang.value; L = D.txt[lang]; chrome(); draw(); };
 fDept.onchange = draw;
 document.getElementById('bRef').onclick = load;
-document.getElementById('bCsv').onclick = exportCsv;
+document.getElementById('bCsv').onclick = exportXlsx;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function pct(n, d) { return d ? Math.round(n * 100 / d) : 0; }
@@ -212,6 +213,9 @@ function secPts(r, sd, s) {
   sd.qs.forEach(function (q, i) { if (q.s === s && d.charAt(i) === '1') n++; });
   return n * sd.pt;
 }
+// colour bands of the understanding score (%): 0-25 red, 26-50 orange, 51-80 yellow, 81-100 green
+var BANDS = [[25, 'FFC7CE', '9C0006'], [50, 'FCD5B4', '974706'], [80, 'FFEB9C', '7F6000'], [100, 'C6EFCE', '006100']];
+function band(p) { for (var i = 0; i < BANDS.length; i++) if (p <= BANDS[i][0]) return BANDS[i]; return BANDS[BANDS.length - 1]; }
 function verdict(r, sd) {   // pass / not pass, or the understanding score in % when the test has no pass mark
   if (!sd.passAt) return pct(r[C.score], r[C.total]) + '%';
   return +r[C.score] >= sd.passAt ? 'Pass' : 'Not Pass';
@@ -252,10 +256,72 @@ function listPeople() {
     var c = reportCells(x, S, A, B), e1 = 5, e2 = 5 + H.a.length;
     return '<tr><td>' + (i + 1) + '</td>' + c.map(function (v, j) {
       var cls = (j === 0 || j === 1 || j === 3 ? 'l' : '') + (j === e1 || j === e2 ? ' e' : '') + (v === 'Pass' ? ' ok' : v === 'Not Pass' ? ' no' : '');
-      return '<td class="' + cls + '">' + esc(v) + '</td>';
+      var m = /^(\d+)%$/.exec(v), b = m && band(+m[1]);
+      return '<td class="' + cls + '"' + (b ? ' style="background:#' + b[1] + ';color:#' + b[2] + ';font-weight:700"' : '') + '>' + esc(v) + '</td>';
     }).join('') + '</tr>';
   }).join('') + '</table>';
   document.getElementById('plist').innerHTML = h;
+}
+// Excel file in the layout of the score form: two header rows, blue pre-test block, green post-test block.
+// Falls back to CSV when the Excel library could not be loaded.
+function exportXlsx() {
+  if (!window.ExcelJS) return exportCsv();
+  var R = report(), S = secNums(), A = side('pre'), B = side('post'), H = reportHead(S, A, B);
+  var ni = H.info.length, na = H.a.length, nb = H.b.length, tot = ni + na + nb, i, c;
+  var wb = new ExcelJS.Workbook();
+  var ws = wb.addWorksheet('Pre-Post Test', { views: [{ state: 'frozen', xSplit: ni, ySplit: 2 }] });
+  var r1 = H.info.slice(); r1.push(L.preScore); for (i = 1; i < na; i++) r1.push(null); r1.push(L.postScore); for (i = 1; i < nb; i++) r1.push(null);
+  ws.addRow(r1);
+  ws.addRow(H.info.map(function () { return null; }).concat(H.a, H.b));
+  for (c = 1; c <= ni; c++) ws.mergeCells(1, c, 2, c);
+  ws.mergeCells(1, ni + 1, 1, ni + na);
+  ws.mergeCells(1, ni + na + 1, 1, tot);
+  var pctCells = [];
+  R.forEach(function (x, k) {
+    var v = reportCells(x, S, A, B), row = [k + 1];
+    v.forEach(function (t, j) {
+      t = String(t == null ? '' : t);
+      if (j === 2 || j === 4) row.push(t);                                        // employee ID and attempts stay text
+      else if (/^-?\d+(\.\d+)?%$/.test(t)) { row.push(parseFloat(t) / 100); pctCells.push([k + 3, j + 2]); }
+      else if (/^-?\d+(\.\d+)?$/.test(t)) row.push(+t);
+      else row.push(t === '' ? null : t);
+    });
+    ws.addRow(row);
+  });
+  var line = { style: 'thin', color: { argb: 'FF9CA3AF' } }, thick = { style: 'medium', color: { argb: 'FF1F2937' } };
+  function fill(cell, rgb, font) {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + rgb } };
+    cell.font = { bold: true, color: { argb: 'FF' + font }, size: 10 };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  }
+  for (var r = 1; r <= R.length + 2; r++) {
+    for (c = 1; c <= tot; c++) {
+      var cell = ws.getCell(r, c);
+      cell.border = { top: line, bottom: line, left: c === ni + 1 || c === ni + na + 1 ? thick : line, right: c === tot ? thick : line };
+      if (r <= 2) fill(cell, c <= ni ? 'BDD7EE' : c <= ni + na ? '0070C0' : '375623', c <= ni ? '1F2937' : 'FFFFFF');
+      else {
+        cell.alignment = { horizontal: c === 2 || c === 3 || c === 5 ? 'left' : 'center', vertical: 'middle' };
+        if (cell.value === 'Pass') cell.font = { bold: true, color: { argb: 'FF16A34A' } };
+        if (cell.value === 'Not Pass') cell.font = { bold: true, color: { argb: 'FFDC2626' } };
+      }
+    }
+  }
+  pctCells.forEach(function (p) {
+    var cell = ws.getCell(p[0], p[1]), b = band(Math.round(cell.value * 100));
+    cell.numFmt = '0%';
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + b[1] } };
+    cell.font = { bold: true, color: { argb: 'FF' + b[2] } };
+  });
+  ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:2' };
+  ws.getRow(1).height = 24; ws.getRow(2).height = 78;
+  [6, 12, 11, 18, 26, 13].forEach(function (w, k) { ws.getColumn(k + 1).width = w; });
+  for (c = ni + 1; c <= tot; c++) ws.getColumn(c).width = 12;
+  wb.xlsx.writeBuffer().then(function (buf) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = 'CPS_PrePost_Test_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+  }).catch(function () { exportCsv(); });
 }
 function exportCsv() {
   var R = report(), S = secNums(), A = side('pre'), B = side('post'), H = reportHead(S, A, B);

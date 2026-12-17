@@ -37,3 +37,6 @@ Links from the existing pages (edits made directly in the Apps Script project):
 - `Dashboard.html`, top bar: links to `?page=pre`, `?page=post` and `?page=test`.
 
 QR codes for the two test links are in `qr/`.
+
+The results page downloads the score table as `.xlsx` in the form's layout (ExcelJS from jsDelivr; CSV if that cannot load).
+Understanding score (%) colours: 0–25 red, 26–50 orange, 51–80 yellow, 81–100 green.
