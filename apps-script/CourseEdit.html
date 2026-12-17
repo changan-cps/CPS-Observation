@@ -47,6 +47,10 @@ var app = document.getElementById('app'), pass = '', M = null, tab = 'info', bus
 var TYPES = [['choice', 'ตัวเลือกเดียว (มีเฉลย)'], ['multi', 'หลายตัวเลือก (checkbox)'], ['text', 'คำตอบสั้น / ข้อความ'], ['scale', 'ระดับ 1–5'], ['section', 'หัวข้อ / หมวด']];
 function uid() { return 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function newItem(t) { return t === 'section' ? { id: uid(), t: 'section', th: { q: '' }, cn: { q: '' } } : { id: uid(), t: t || 'choice', th: { q: '', o: ['', '', '', ''] }, cn: { q: '', o: ['', '', '', ''] }, a: [], p: 1, r: true }; }
+function fiveSecs(set) {   // the 5 sections of the CPS tests (Tests.gs), as section headers
+  return ((D.secs && (D.secs[set] || D.secs.pre)) || []).map(function (x) { var s = newItem('section'); s.th.q = x[0]; s.cn.q = x[1]; return s; });
+}
+function secNo(F, i) { var n = 0; for (var k = 0; k <= i; k++) if (F.items[k].t === 'section') n++; return n; }
 function adminErr(e) { return /NOPASS/.test(e && e.message) ? L.noPassSet : /BADPASS/.test(e && e.message) ? L.badPass : /TOOBIG/.test(e && e.message) ? 'ข้อสอบชุดนี้ยาวเกินไป (เกินขนาดที่เก็บได้ในหนึ่งช่อง) กรุณาแบ่งเป็นหลักสูตรย่อย' : (e && e.message) || L.err; }
 
 function loginView(msg) {
@@ -62,7 +66,8 @@ function login(p) {
     pass = p; try { sessionStorage.setItem('cpsAdmin', p); } catch (e) {}
     M = { course: d.course || { id: '', th: '', cn: '', dth: '', dcn: '', pre: true, post: true, postSame: false, passPct: 80, maxTry: 3, shuffle: true, active: true },
           pre: d.pre && d.pre.items ? d.pre : { items: [] }, post: d.post && d.post.items ? d.post : { items: [] }, sessions: d.sessions || [] };
-    if (!M.pre.items.length) M.pre.items.push(newItem('choice'));
+    if (!d.course) { M.pre.items = fiveSecs('pre'); M.post.items = fiveSecs('post'); }   // a new course starts with the 5 CPS sections
+    else if (!M.pre.items.length) M.pre.items.push(newItem('choice'));
     render();
   }).withFailureHandler(function (e) { try { sessionStorage.removeItem('cpsAdmin'); } catch (x) {} loginView(adminErr(e)); }).adminLoad(p, D.c);
 }
@@ -115,10 +120,12 @@ function formView(set) {
   var h = '<div class="sum-q">' + count(F) + ' คำถาม · คิดคะแนน ' + scored + ' ข้อ · คะแนนเต็ม ' + Math.round(pts * 100) / 100 +
     (set === 'post' && M.course.passPct ? ' · ผ่านที่ ' + Math.round(pts * M.course.passPct) / 100 + ' คะแนน' : '') + '</div>' +
     '<div class="nav" style="margin-bottom:12px"><button class="ib" data-import="' + set + '">📥 วางข้อสอบจากข้อความ</button>' +
-    (set === 'post' ? '<button class="ib" data-copypre="1">⧉ คัดลอกจากชุดก่อนเรียน</button>' : '') + '</div>';
+    (set === 'post' ? '<button class="ib" data-copypre="1">⧉ คัดลอกจากชุดก่อนเรียน</button>' : '') +
+    (F.items.some(function (q) { return q.t === 'section'; }) ? '' : '<button class="ib" data-five="' + set + '">§ ใส่ 5 หมวดมาตรฐาน CPS</button>') + '</div>' +
+    '<div class="note" style="margin-top:0">คะแนนในตารางผลแยกตามหมวด: คำถามอยู่ในหมวดที่อยู่ด้านบนของคำถามนั้น</div>';
   h += F.items.map(function (q, i) {
     if (q.t !== 'section') n++;
-    var top = '<div class="top"><span class="no">' + (q.t === 'section' ? '§ หัวข้อ' : 'ข้อ ' + n) + '</span><select data-q="' + i + '" data-k="t">' +
+    var top = '<div class="top"><span class="no">' + (q.t === 'section' ? '§ หมวด ' + secNo(F, i) : 'ข้อ ' + n) + '</span><select data-q="' + i + '" data-k="t">' +
       TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (q.t === t[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') + '</select>' +
       '<button class="ib" data-up="' + i + '" title="ขึ้น">↑</button><button class="ib" data-down="' + i + '" title="ลง">↓</button>' +
       '<button class="ib" data-dup="' + i + '" title="ทำสำเนา">⧉</button><button class="ib" data-del="' + i + '" title="ลบ" style="background:#FEE2E2;color:#991B1B">✕</button></div>';
@@ -135,7 +142,10 @@ function formView(set) {
         '<label>คะแนน <input type="number" min="0" step="0.5" data-q="' + i + '" data-k="p" value="' + esc(q.p) + '"></label>';
     } else if (q.t !== 'section') body += '<div class="foot"><span>' + (q.t === 'scale' ? 'ให้คะแนน 1–5 (ไม่คิดคะแนน)' : 'พิมพ์คำตอบ (ไม่คิดคะแนน)') + '</span>';
     if (q.t !== 'section') body += '<label class="sw" style="margin:0"><input type="checkbox" data-q="' + i + '" data-k="r"' + (q.r ? ' checked' : '') + '> ต้องตอบ</label></div>';
-    return '<div class="it' + (q.t === 'section' ? ' sec' : '') + '" id="it-' + i + '">' + top + body + '</div>';
+    var h1 = '<div class="it' + (q.t === 'section' ? ' sec' : '') + '" id="it-' + i + '">' + top + body + '</div>';
+    var nx = F.items[i + 1];   // end of a section: a button to add a question to it
+    if (secNo(F, i) && (!nx || nx.t === 'section')) h1 += '<div style="margin:-4px 0 14px"><button class="ib" data-addin="' + (i + 1) + '">＋ เพิ่มคำถามในหมวด ' + secNo(F, i) + '</button></div>';
+    return h1;
   }).join('');
   return h + '<div class="nav"><button class="btn s sm" data-add="choice">＋ เพิ่มคำถาม</button><button class="btn s sm" data-add="section">＋ เพิ่มหัวข้อ</button></div>';
 }
@@ -172,6 +182,11 @@ app.addEventListener('click', function (e) {
   if (d.addsess) { var last = M.sessions[M.sessions.length - 1] || {}; M.sessions.push({ id: '', date: '', start: last.start || '08:30', end: last.end || '', place: last.place || '', trainer: last.trainer || '', note: '' }); render(); return; }
   if (d.delsess) { if (confirm('ลบรอบนี้?')) { M.sessions.splice(+d.delsess, 1); render(); } return; }
   if (d.add) { F.items.push(newItem(d.add)); render(); var el = document.getElementById('it-' + (F.items.length - 1)); if (el) { el.scrollIntoView({ block: 'center' }); el.querySelector('input').focus(); } return; }
+  if (d.addin) {
+    var at = +d.addin; F.items.splice(at, 0, newItem('choice')); render();
+    var el2 = document.getElementById('it-' + at); if (el2) { el2.scrollIntoView({ block: 'center' }); el2.querySelector('input').focus(); } return;
+  }
+  if (d.five) { var keep = F.items.filter(function (q) { return q.th.q || (q.th.o || []).some(String); }); F.items = fiveSecs(d.five).slice(0, 1).concat(keep, fiveSecs(d.five).slice(1)); render(); return; }
   if (d.up) { mv(F.items, +d.up, +d.up - 1); render(); return; }
   if (d.down) { mv(F.items, +d.down, +d.down + 1); render(); return; }
   if (d.dup) { var c = JSON.parse(JSON.stringify(F.items[+d.dup])); c.id = uid(); F.items.splice(+d.dup + 1, 0, c); render(); return; }
@@ -195,7 +210,7 @@ app.addEventListener('click', function (e) {
 // paste questions: one per line "question | correct answer | wrong | wrong ..."; a line starting with # is a section
 function importPop(set) {
   document.getElementById('pop').innerHTML = '<div class="modal"><div class="card"><h2>📥 วางข้อสอบจากข้อความ</h2>' +
-    '<div class="sub">บรรทัดละ 1 ข้อ: <b>คำถาม | คำตอบที่ถูก | ตัวเลือกผิด | ตัวเลือกผิด …</b><br>บรรทัดที่ขึ้นต้นด้วย # = หัวข้อ · ถ้ามีภาษาจีนให้ต่อท้ายด้วย || แล้วเขียนแบบเดียวกัน<br>' +
+    '<div class="sub">บรรทัดละ 1 ข้อ: <b>คำถาม | คำตอบที่ถูก | ตัวเลือกผิด | ตัวเลือกผิด …</b><br>บรรทัด <b># 1</b> … <b># 5</b> (หรือ # ชื่อหมวด) = ข้อต่อจากนี้อยู่ในหมวดนั้น · ถ้ามีภาษาจีนให้ต่อท้ายด้วย || แล้วเขียนแบบเดียวกัน<br>' +
     'ตัวอย่าง: <code>CPS ย่อมาจากอะไร | Changan Production System | Car Product Service</code></div>' +
     '<textarea id="imp" style="min-height:220px"></textarea><div class="nav"><button class="btn s" data-x="1">ยกเลิก</button><button class="btn p" data-doimp="' + set + '">เพิ่มต่อท้าย</button></div></div></div>';
 }
@@ -203,15 +218,23 @@ document.getElementById('pop').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   if (b.dataset.x) { document.getElementById('pop').innerHTML = ''; return; }
   if (b.dataset.doimp) {
-    var F = M[b.dataset.doimp], added = 0;
+    var F = M[b.dataset.doimp], added = 0, at = F.items.length;   // at: where the next question goes
+    function secEnd(k) { var j = k + 1; while (j < F.items.length && F.items[j].t !== 'section') j++; return j; }
     document.getElementById('imp').value.split(/\r?\n/).forEach(function (line) {
       line = line.trim(); if (!line) return;
       var parts = line.split('||'), th = parts[0].trim(), cn = (parts[1] || '').trim();
-      if (th.charAt(0) === '#') { var s = newItem('section'); s.th.q = th.replace(/^#+\s*/, ''); s.cn.q = cn.replace(/^#+\s*/, ''); F.items.push(s); added++; return; }
+      if (th.charAt(0) === '#') {   // "# 2" or "# section name": go to that section (made at the end when it does not exist)
+        var name = th.replace(/^#+\s*/, ''), secs = [], found = -1;
+        F.items.forEach(function (q, k) { if (q.t === 'section') secs.push(k); });
+        if (/^\d+$/.test(name) && secs[+name - 1] != null) found = secs[+name - 1];
+        secs.forEach(function (k) { if (found < 0 && F.items[k].th.q.trim() === name) found = k; });
+        if (found >= 0) { at = secEnd(found); return; }
+        var s = newItem('section'); s.th.q = name; s.cn.q = cn.replace(/^#+\s*/, ''); F.items.push(s); at = F.items.length; added++; return;
+      }
       var a = th.split('|').map(function (x) { return x.trim(); }), c = cn ? cn.split('|').map(function (x) { return x.trim(); }) : [];
       if (a.length < 2) return;
       var q = newItem('choice'); q.th.q = a[0]; q.th.o = a.slice(1); q.cn.q = c[0] || ''; q.cn.o = a.slice(1).map(function (x, i) { return c[i + 1] || ''; }); q.a = [0];
-      F.items.push(q); added++;
+      F.items.splice(at, 0, q); at++; added++;
     });
     // drop the empty starter question once real ones are in
     F.items = F.items.filter(function (q) { return q.t === 'section' || q.th.q || (q.th.o || []).some(String); });

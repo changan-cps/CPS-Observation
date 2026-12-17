@@ -39,6 +39,7 @@ function routePage_(e, page) {
   if (page === 'home' || page === 'course') { d.home = homeData(); d.mascot = HtmlService.createHtmlOutputFromFile('Mascot').getContent().replace(/\s/g, ''); }
   if (page === 'ct') { d.cfg = ctConfig_(d.c, d.set); d.mascot = HtmlService.createHtmlOutputFromFile('Mascot').getContent().replace(/\s/g, ''); }
   if (page === 'cdash') d.dash = cdashData(d.c);
+  if (page === 'cedit') d.secs = { pre: TEST_SEC, post: TEST_SEC_POST };   // the 5 CPS sections, offered as the starting sections of a course
   var t = HtmlService.createTemplateFromFile(files[page]);
   t.data = JSON.stringify(d).replace(/</g, '\\u003c');
   t.common = HtmlService.createHtmlOutputFromFile('TrainCommon').getContent();
