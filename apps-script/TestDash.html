@@ -16,7 +16,7 @@
   .bar0 a.lk2 { color:#fff; border:1px solid rgba(255,255,255,.5); padding:7px 10px; border-radius:8px; text-decoration:none; font-size:13px; }
   .bar0 .hl { height:30px; background:#fff; border-radius:6px; padding:2px 3px; }
   .bar0 .upd { font-size:12px; opacity:.85; }
-  main { max-width:1280px; margin:0 auto; padding:14px; display:grid; gap:12px; grid-template-columns:repeat(12,1fr); }
+  main { max-width:none; margin:0; padding:14px 20px; display:grid; gap:12px; grid-template-columns:repeat(12,1fr); }
   .panel { background:#fff; border-radius:14px; padding:14px 16px; box-shadow:0 1px 6px rgba(11,31,143,.08); grid-column:span 12; min-width:0; }
   .half { grid-column:span 6; }
   h2 { margin:0 0 10px; font-size:17px; color:var(--navy); }
@@ -49,7 +49,23 @@
   .rep th.i { background:#BDD7EE; color:#1F2937; } .rep th.a { background:#0070C0; color:#fff; } .rep th.b { background:#375623; color:#fff; }
   .rep td.l { text-align:left; } .rep td.e { border-left:2px solid #1F2937; }
   .ok { color:var(--g); font-weight:700; } .no { color:var(--r); font-weight:700; }
-  @media (max-width:800px) { .half { grid-column:span 12; } .tiles { grid-template-columns:repeat(2,1fr); } .bar0 b { width:100%; } }
+  .rep { min-width:100%; }
+  /* computer: full width (above). tablet: one panel per row. phone: compact top bar, two tiles per row, smaller table */
+  @media (max-width:1100px) { .half { grid-column:span 12; } main { padding:12px; } }
+  @media (max-width:700px) {
+    body { font-size:13px; }
+    main { padding:8px; gap:8px; }
+    .panel { padding:12px; border-radius:12px; }
+    .bar0 { padding:8px 10px; gap:6px; }
+    .bar0 b { width:100%; font-size:15px; }
+    .bar0 select, .bar0 button, .bar0 a.lk, .bar0 a.lk2 { font-size:12.5px; padding:6px 9px; }
+    .bar0 .upd { display:none; }
+    .tiles { grid-template-columns:repeat(2,1fr); gap:8px; }
+    .tile { padding:10px; } .tile .v { font-size:26px; }
+    .pair { grid-template-columns:42% 1fr 44px; }
+    .find { max-width:none; }
+    .rep th { font-size:11px; min-width:54px; } .rep td { padding:5px 4px; font-size:12px; }
+  }
 </style>
 </head>
 <body>

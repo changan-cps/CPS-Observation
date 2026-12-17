@@ -29,6 +29,15 @@
          cursor:pointer; font-family:inherit; color:var(--ink); display:flex; align-items:center; gap:8px; min-height:50px; line-height:1.4; }
   .opt:before { content:''; width:18px; height:18px; flex:none; border-radius:50%; border:2px solid #CBD5E1; }
   .chips { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  /* tablet and computer: wider card, answers in two columns, more buttons per row */
+  @media (min-width:900px) {
+    .wrap { max-width:900px; padding-top:28px; }
+    .card { padding:28px 32px; }
+    .opts { grid-template-columns:1fr 1fr; }
+    .chips { grid-template-columns:repeat(6,1fr); }
+    .langs { grid-template-columns:1fr 1fr; }
+  }
+  @media (min-width:1400px) { .wrap { max-width:1100px; } }
   .opt.chip { justify-content:center; text-align:center; padding:10px 6px; min-height:46px; font-size:15px; }
   .opt.chip:before { display:none; }
   .opt.on { border-color:var(--navy); background:var(--navy); color:#fff; }
