@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= common ?>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  .years { display:grid; gap:12px; }
+  .yr { border:2px solid var(--line); border-radius:16px; padding:16px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .yr .y { font-size:30px; font-weight:800; color:var(--navy); min-width:80px; }
+  .yr .tt { flex:1; min-width:160px; } .yr .tt small { display:block; color:var(--mute); font-size:13px; }
+  .yr .nav { margin:0; }
+  .crs { border:2px solid var(--line); border-radius:16px; padding:16px; margin-bottom:12px; cursor:pointer; background:#fff; width:100%;
+         text-align:left; font-family:inherit; color:var(--ink); display:block; }
+  .crs:hover { border-color:var(--navy); }
+  .crs b { font-size:19px; color:var(--navy); display:block; }
+  .crs .meta { color:var(--mute); font-size:14px; margin-top:4px; }
+  .sess { border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+  .sess .when { font-weight:800; color:var(--navy); }
+  .sess .who { color:var(--mute); font-size:14px; margin:2px 0 8px; }
+  .sess.now { border-color:var(--blue); box-shadow:0 0 0 2px #BFDBFE; }
+  .qrs { display:grid; grid-template-columns:1fr 1fr; gap:14px; text-align:center; }
+  .qrs svg { width:100%; max-width:260px; height:auto; }
+  .qrs .u { font-size:11px; color:var(--mute); word-break:break-all; }
+  .yed { display:grid; grid-template-columns:90px 1fr 1fr 110px 110px 40px; gap:6px; margin-bottom:6px; }
+  .yed input { padding:8px; font-size:14px; }
+  @media (max-width:700px) { .qrs { grid-template-columns:1fr; } .yed { grid-template-columns:1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="brand"><img class="hl" id="hl" alt=""><div class="t">CHANGAN · Rayong Plant<br><span id="bt">CPS Survey &amp; Training</span></div>
+    <button class="lg" id="lg"></button></div>
+  <div class="card" id="app"></div>
+</div>
+<div id="pop"></div>
+<script>
+var D = <?!= data ?>;
+var H = D.home, lang = getLang(), L = D.txt[lang];
+var v = D.page === 'course' ? 'course' : D.v === 'train' || D.v === 'survey' ? D.v : '', cid = D.c;
+document.getElementById('hl').src = 'data:image/webp;base64,' + D.helmet;
+var app = document.getElementById('app');
+
+function course(id) { return H.courses.filter(function (c) { return c.id === id; })[0]; }
+function surveyLink(x) { return /^https?:\/\//.test(x) ? x : link('page=' + encodeURIComponent(x || 'survey')); }
+function testLink(c, set, s) { return link('page=ct&c=' + encodeURIComponent(c) + '&set=' + set + (s ? '&s=' + encodeURIComponent(s) : '')); }
+function back(to) { return '<button class="btn s sm" data-v="' + to + '">← ' + esc(L.back) + '</button>'; }
+
+function render() {
+  L = D.txt[lang];
+  document.getElementById('lg').textContent = lang === 'th' ? '中文' : 'ภาษาไทย';
+  var h = '';
+  if (!v) {
+    h = '<div class="home"><img class="mascot" src="data:image/webp;base64,' + D.mascot + '" alt=""><h1>CPS Survey &amp; Training</h1><div class="sub">' + esc(L.pickWhat) + '</div></div>' +
+      '<button class="big" data-v="survey"><span class="ic">📋</span><span><b>' + esc(L.annual) + '</b><small>' + esc(L.annualSub) + '</small></span><span class="ar">›</span></button>' +
+      '<button class="big" data-v="train"><span class="ic">🎓</span><span><b>' + esc(L.train) + '</b><small>' + esc(L.trainSub) + '</small></span><span class="ar">›</span></button>';
+  } else if (v === 'survey') {
+    h = '<div class="nav" style="margin:0 0 12px">' + back('') + '</div><h2>📋 ' + esc(L.annual) + '</h2>' +
+      (H.surveys.length ? '<div class="years">' + H.surveys.map(function (s) {
+        return '<div class="yr"><div class="y">' + esc(s.year) + '</div><div class="tt">' + esc(nm(s, lang)) + '</div><div class="nav">' +
+          '<a class="btn p sm" href="' + esc(surveyLink(s.link)) + '">✏️ ' + esc(L.doSurvey) + '</a>' +
+          (s.dash ? '<a class="btn s sm" href="' + esc(surveyLink(s.dash)) + '">📊 ' + esc(L.dash) + '</a>' : '') + '</div></div>';
+      }).join('') + '</div>' : '<div class="empty">' + esc(L.noYear) + '</div>') +
+      '<div class="nav" style="margin-top:16px"><button class="btn s sm" data-years="1">⚙️ ' + esc(L.addYear) + '</button></div>';
+  } else if (v === 'train') {
+    h = '<div class="nav" style="margin:0 0 12px">' + back('') + '</div><h2>🎓 ' + esc(L.courses) + '</h2>';
+    h += H.courses.map(function (c) {
+      var nx = c.next ? '<div class="meta">📅 ' + esc(L.nextSession) + ': ' + esc(sessText(c.next, lang)) + '</div>' : '';
+      return '<button class="crs" data-c="' + esc(c.id) + '"><b>' + esc(nm(c, lang)) + '</b>' +
+        '<div class="meta">' + (c.pre ? '<span class="tag">' + esc(L.pre) + '</span>' : '') + (c.post ? '<span class="tag">' + esc(L.post) + '</span>' : '') +
+        '<span class="tag">' + esc(fill(L.sessionsN, { n: c.sessions.length })) + '</span></div>' + nx + '</button>';
+    }).join('');
+    if (!H.courses.length) h += '<div class="empty">' + esc(L.noCourse) + '</div>';
+    // the original CPS pre/post-test keeps its own pages
+    h += '<div class="crs" style="cursor:default"><b>' + esc(L.oldCps) + '</b><div class="nav">' +
+      '<a class="btn s sm" href="' + esc(link('page=pre')) + '">' + esc(L.pre) + '</a><a class="btn s sm" href="' + esc(link('page=post')) + '">' + esc(L.post) + '</a>' +
+      '<a class="btn s sm" href="' + esc(link('page=test')) + '">📊 ' + esc(L.results) + '</a></div></div>';
+    h += '<div class="nav"><a class="btn p" href="' + esc(link('page=cedit')) + '">＋ ' + esc(L.addCourse) + '</a></div>';
+  } else {
+    var c = course(cid);
+    if (!c) { v = 'train'; return render(); }
+    var desc = lang === 'cn' ? c.dcn || c.dth : c.dth || c.dcn;
+    h = '<div class="nav" style="margin:0 0 12px">' + back('train') + '</div><h2>🎓 ' + esc(nm(c, lang)) + '</h2>' +
+      (desc ? '<div class="sub" style="white-space:pre-line">' + esc(desc) + '</div>' : '') +
+      '<div class="nav" style="margin-bottom:8px">' +
+      (c.pre ? '<a class="btn p" href="' + esc(testLink(c.id, 'pre')) + '">' + esc(L.pre) + '</a>' : '') +
+      (c.post ? '<a class="btn p" href="' + esc(testLink(c.id, 'post')) + '">' + esc(L.post) + '</a>' : '') + '</div>' +
+      '<div class="nav"><a class="btn s sm" href="' + esc(link('page=cdash&c=' + encodeURIComponent(c.id))) + '">📊 ' + esc(L.results) + '</a>' +
+      '<button class="btn s sm" data-qr="">🔳 ' + esc(L.qr) + '</button>' +
+      '<a class="btn s sm" href="' + esc(link('page=cedit&c=' + encodeURIComponent(c.id))) + '">✏️ ' + esc(L.edit) + '</a></div>';
+    h += '<h3>📅 ' + esc(L.sessions) + '</h3>';
+    h += c.sessions.length ? c.sessions.map(function (s) {
+      return '<div class="sess' + (s.date === H.today ? ' now' : '') + '"><div class="when">' + (s.date === H.today ? '🟢 ' + esc(L.today) + ' · ' : '') + esc(sessText(s, lang)) + '</div>' +
+        '<div class="who">' + (s.trainer ? esc(L.trainer) + ': ' + esc(s.trainer) : '') + (s.note ? ' · ' + esc(s.note) : '') + '</div><div class="nav">' +
+        (c.pre ? '<a class="btn s sm" href="' + esc(testLink(c.id, 'pre', s.id)) + '">' + esc(L.pre) + '</a>' : '') +
+        (c.post ? '<a class="btn s sm" href="' + esc(testLink(c.id, 'post', s.id)) + '">' + esc(L.post) + '</a>' : '') +
+        '<button class="btn s sm" data-qr="' + esc(s.id) + '">🔳 ' + esc(L.qr) + '</button></div></div>';
+    }).join('') : '<div class="empty">' + esc(L.noSession) + '</div>';
+  }
+  app.innerHTML = h;
+}
+
+function qrPop(sid) {
+  var c = course(cid), s = c.sessions.filter(function (x) { return x.id === sid; })[0];
+  var sets = ['pre', 'post'].filter(function (k) { return c[k]; });
+  var h = '<div class="modal" data-close="1"><div class="card"><h2>🔳 ' + esc(nm(c, lang)) + '</h2>' +
+    '<div class="sub">' + esc(s ? L.session + ': ' + sessText(s, lang) : L.allSessions) + '</div><div class="qrs">' + sets.map(function (k) {
+      var u = testLink(c.id, k, sid);
+      return '<div><b>' + esc(L[k]) + '</b>' + qrSvg(u, 8) + '<div class="u">' + esc(u) + '</div>' +
+        '<button class="btn s sm" style="margin-top:6px" data-copy="' + esc(u) + '">' + esc(L.copy) + '</button></div>';
+    }).join('') + '</div><div class="nav" style="margin-top:14px"><button class="btn p" data-close="1">' + esc(L.close) + '</button></div></div></div>';
+  document.getElementById('pop').innerHTML = h;
+}
+
+// years of the annual survey (admin password)
+function yearsPop(list, pass, msg) {
+  var rows = (list || H.surveys).slice();
+  if (!rows.length || rows[rows.length - 1].year) rows.push({ year: '', th: '', cn: '', link: '', dash: '' });
+  var h = '<div class="modal"><div class="card"><h2>⚙️ ' + esc(L.addYear) + '</h2>';
+  if (!pass) h += '<div class="q"><div class="ql">' + esc(L.pass) + '</div><input type="password" id="ap"></div><div class="msg" id="am"' + (msg ? ' style="display:block"' : '') + '>' + esc(msg || '') + '</div>' +
+    '<div class="nav"><button class="btn s" data-cancel="1">' + esc(L.close) + '</button><button class="btn p" data-login="1">' + esc(L.login) + '</button></div>';
+  else {
+    h += '<div class="sub">' + esc(L.year) + ' · ไทย · 中文 · ' + esc(L.doSurvey) + ' (page / URL) · ' + esc(L.dash) + '</div>' + rows.map(function (r, i) {
+      return '<div class="yed" data-row="' + i + '">' + ['year', 'th', 'cn', 'link', 'dash'].map(function (k) {
+        return '<input type="text" data-k="' + k + '" value="' + esc(r[k]) + '" placeholder="' + esc({ year: '2027', th: 'ชื่อ', cn: '名称', link: 'survey', dash: 'dash' }[k]) + '">'; }).join('') +
+        '<button class="btn r sm" data-del="' + i + '">✕</button></div>';
+    }).join('') + '<div class="msg" id="am"></div><div class="nav"><button class="btn s" data-cancel="1">' + esc(L.close) + '</button><button class="btn p" data-saveyears="1">💾 บันทึก</button></div>';
+  }
+  document.getElementById('pop').innerHTML = h + '</div></div>';
+  window.yPass = pass; window.yRows = rows;
+}
+function readYears() {
+  return Array.prototype.map.call(document.querySelectorAll('.yed'), function (row) {
+    var o = {}; row.querySelectorAll('input').forEach(function (i) { o[i.dataset.k] = i.value.trim(); }); return o;
+  });
+}
+function adminErr(e) { return /NOPASS/.test(e && e.message) ? L.noPassSet : /BADPASS/.test(e && e.message) ? L.badPass : L.err; }
+
+document.getElementById('lg').onclick = function () { lang = lang === 'th' ? 'cn' : 'th'; setLang(lang); render(); };
+document.body.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-v],[data-c],[data-qr],[data-close],[data-copy],[data-years],[data-login],[data-cancel],[data-saveyears],[data-del]');
+  if (!b) return;
+  var d = b.dataset;
+  if (d.close != null && e.target !== b && b.classList.contains('modal')) return;   // a click inside the box
+  if (d.v != null) { v = d.v; render(); window.scrollTo(0, 0); }
+  else if (d.c) { cid = d.c; v = 'course'; render(); window.scrollTo(0, 0); }
+  else if (d.qr != null) qrPop(d.qr);
+  else if (d.close != null || d.cancel) document.getElementById('pop').innerHTML = '';
+  else if (d.copy) { try { navigator.clipboard.writeText(d.copy); b.textContent = L.copied; } catch (err) {} }
+  else if (d.years) { var p = ''; try { p = sessionStorage.getItem('cpsAdmin') || ''; } catch (err) {} yearsPop(null, p); }
+  else if (d.login) {
+    var pass = document.getElementById('ap').value;
+    google.script.run.withSuccessHandler(function () { try { sessionStorage.setItem('cpsAdmin', pass); } catch (err) {} yearsPop(null, pass); })
+      .withFailureHandler(function (err) { yearsPop(null, '', adminErr(err)); }).adminCheck(pass);
+  }
+  else if (d.del) { var r = readYears(); r.splice(+d.del, 1); yearsPop(r, window.yPass); }
+  else if (d.saveyears) {
+    b.disabled = true;
+    google.script.run.withSuccessHandler(function (list) { H.surveys = list; document.getElementById('pop').innerHTML = ''; render(); })
+      .withFailureHandler(function (err) { b.disabled = false; var m = document.getElementById('am'); m.textContent = adminErr(err); m.style.display = 'block'; })
+      .adminSurveys(window.yPass, readYears());
+  }
+});
+document.getElementById('pop').addEventListener('input', function (e) {   // typing in the last empty row adds another one
+  var row = e.target.closest('.yed');
+  if (row && !row.nextElementSibling.classList.contains('yed') && e.target.value) yearsPop(readYears(), window.yPass), focusLast(row.dataset.row, e.target.dataset.k);
+});
+function focusLast(i, k) { var el = document.querySelector('.yed[data-row="' + i + '"] [data-k="' + k + '"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+render();
+</script>
+</body>
+</html>

@@ -6,8 +6,7 @@
 // The post-test is passed at 80% (12 points); the pre-test has no pass mark, it shows the understanding score in %.
 // Each employee ID can take each test TEST_MAX times (a web app cannot see the visitor's IP address, so the limit is per employee ID); the results table shows each person's best attempt.
 //
-// Code.gs needs one line, as the first line inside doGet(e):
-//   var tp = e && e.parameter && e.parameter.page; if (tp === 'pre' || tp === 'post' || tp === 'test') return testPage_(e, tp);
+// The pages are opened by routePage_ in Training.gs (see the line Code.gs needs there).
 
 var TEST_MAX = { pre: 3, post: 3 };   // attempts per employee ID (0 = no limit)
 var TEST_POINTS = { pre: 1, post: 0.5 };   // points per question

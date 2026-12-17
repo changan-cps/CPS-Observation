@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= common ?>
+<style>
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 16px; }
+  .tabs button { border:2px solid var(--line); background:#fff; border-radius:12px; padding:9px 14px; font:inherit; font-size:15px; font-weight:700; color:var(--navy); cursor:pointer; }
+  .tabs button.on { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .fld { margin-bottom:12px; } .fld label { display:block; font-weight:700; font-size:14px; margin-bottom:4px; } .fld small { color:var(--mute); font-weight:400; }
+  .sw { display:flex; align-items:center; gap:8px; font-size:15px; margin:6px 0; cursor:pointer; } .sw input { width:20px; height:20px; }
+  .it { border:2px solid var(--line); border-left:6px solid var(--navy); border-radius:14px; padding:12px; margin-bottom:12px; background:#fff; }
+  .it.sec { border-left-color:#F59E0B; background:#FFFBEB; }
+  .it.err { border-color:var(--bad); }
+  .it .top { display:flex; gap:6px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+  .it .top select { width:auto; padding:7px 8px; font-size:14px; }
+  .it .top .no { font-weight:800; color:var(--navy); margin-right:auto; }
+  .it input[type=text], .it input[type=number] { padding:8px 10px; font-size:15px; margin-bottom:6px; }
+  .orow { display:grid; grid-template-columns:40px 1fr 1fr 36px; gap:6px; align-items:start; }
+  .ok-b { width:40px; height:38px; border-radius:10px; border:2px solid var(--line); background:#fff; cursor:pointer; font-size:18px; color:#CBD5E1; }
+  .ok-b.on { background:#DCFCE7; border-color:#16A34A; color:#16A34A; }
+  .x-b { width:36px; height:38px; border-radius:10px; border:none; background:#FEE2E2; color:#991B1B; cursor:pointer; }
+  .ib { border:none; background:var(--bg); color:var(--navy); border-radius:8px; padding:6px 9px; cursor:pointer; font-size:14px; }
+  .foot { display:flex; gap:14px; align-items:center; flex-wrap:wrap; font-size:14px; margin-top:4px; }
+  .foot input[type=number] { width:80px; margin:0; }
+  .srow { display:grid; grid-template-columns:150px 100px 100px 1fr 1fr 1fr 40px; gap:6px; margin-bottom:6px; }
+  .srow input { padding:8px; font-size:14px; }
+  .sticky { position:sticky; bottom:0; background:#fff; padding:12px 0 0; border-top:1px solid var(--line); margin-top:12px; }
+  .ok-msg { color:#166534; background:#DCFCE7; border-radius:12px; padding:10px 14px; margin-bottom:10px; display:none; }
+  .sum-q { color:var(--mute); font-size:14px; margin:-6px 0 12px; }
+  @media (max-width:800px) { .grid2 { grid-template-columns:1fr; } .orow { grid-template-columns:40px 1fr 36px; } .orow .cn { grid-column:2; }
+    .srow { grid-template-columns:1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><img class="hl" id="hl" alt=""><div class="t">CHANGAN · Rayong Plant<br><span id="bt">ออกแบบหลักสูตร / ข้อสอบ</span></div></div>
+  <div class="card" id="app"></div>
+</div>
+<div id="pop"></div>
+<script>
+var D = <?!= data ?>, L = D.txt.th;
+document.getElementById('hl').src = 'data:image/webp;base64,' + D.helmet;
+var app = document.getElementById('app'), pass = '', M = null, tab = 'info', busy = false;
+var TYPES = [['choice', 'ตัวเลือกเดียว (มีเฉลย)'], ['multi', 'หลายตัวเลือก (checkbox)'], ['text', 'คำตอบสั้น / ข้อความ'], ['scale', 'ระดับ 1–5'], ['section', 'หัวข้อ / หมวด']];
+function uid() { return 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function newItem(t) { return t === 'section' ? { id: uid(), t: 'section', th: { q: '' }, cn: { q: '' } } : { id: uid(), t: t || 'choice', th: { q: '', o: ['', '', '', ''] }, cn: { q: '', o: ['', '', '', ''] }, a: [], p: 1, r: true }; }
+function adminErr(e) { return /NOPASS/.test(e && e.message) ? L.noPassSet : /BADPASS/.test(e && e.message) ? L.badPass : /TOOBIG/.test(e && e.message) ? 'ข้อสอบชุดนี้ยาวเกินไป (เกินขนาดที่เก็บได้ในหนึ่งช่อง) กรุณาแบ่งเป็นหลักสูตรย่อย' : (e && e.message) || L.err; }
+
+function loginView(msg) {
+  app.innerHTML = '<h2>🔐 ' + esc(L.pass) + '</h2><div class="sub">สำหรับผู้ดูแล: สร้าง / แก้ไขหลักสูตร รอบการอบรม และข้อสอบ</div>' +
+    '<div class="fld"><input type="password" id="pw" autocomplete="current-password"></div><div class="msg" id="msg"' + (msg ? ' style="display:block"' : '') + '>' + esc(msg || '') + '</div>' +
+    '<div class="nav"><a class="btn s" href="' + esc(link('page=home&v=train')) + '">← ' + esc(L.back) + '</a><button class="btn p" data-login="1">' + esc(L.login) + '</button></div>';
+  var pw = document.getElementById('pw'); pw.focus();
+  pw.onkeydown = function (e) { if (e.key === 'Enter') login(pw.value); };
+}
+function login(p) {
+  app.innerHTML = '<div class="empty">…</div>';
+  google.script.run.withSuccessHandler(function (d) {
+    pass = p; try { sessionStorage.setItem('cpsAdmin', p); } catch (e) {}
+    M = { course: d.course || { id: '', th: '', cn: '', dth: '', dcn: '', pre: true, post: true, postSame: false, passPct: 80, maxTry: 3, shuffle: true, active: true },
+          pre: d.pre && d.pre.items ? d.pre : { items: [] }, post: d.post && d.post.items ? d.post : { items: [] }, sessions: d.sessions || [] };
+    if (!M.pre.items.length) M.pre.items.push(newItem('choice'));
+    render();
+  }).withFailureHandler(function (e) { try { sessionStorage.removeItem('cpsAdmin'); } catch (x) {} loginView(adminErr(e)); }).adminLoad(p, D.c);
+}
+
+function render() {
+  var c = M.course;
+  document.getElementById('bt').textContent = (c.id ? 'แก้ไข: ' : 'หลักสูตรใหม่: ') + (c.th || '…');
+  var tabs = [['info', '① ข้อมูลหลักสูตร'], ['sess', '② รอบการอบรม (' + M.sessions.length + ')']];
+  if (c.pre) tabs.push(['pre', '③ ข้อสอบก่อนเรียน (' + count(M.pre) + ')']);
+  if (c.post && !c.postSame) tabs.push(['post', '④ ข้อสอบหลังเรียน (' + count(M.post) + ')']);
+  if (!tabs.some(function (t) { return t[0] === tab; })) tab = 'info';
+  var h = '<div class="tabs">' + tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>' +
+    '<div class="ok-msg" id="okm"></div>';
+  if (tab === 'info') h += infoView();
+  else if (tab === 'sess') h += sessView();
+  else h += formView(tab);
+  h += '<div class="sticky"><div class="msg" id="msg"></div><div class="nav">' +
+    '<a class="btn s" href="' + esc(c.id ? link('page=course&c=' + encodeURIComponent(c.id)) : link('page=home&v=train')) + '">← ' + esc(L.back) + '</a>' +
+    '<button class="btn p" data-save="1">💾 บันทึก</button></div></div>';
+  app.innerHTML = h;
+}
+function count(f) { return f.items.filter(function (q) { return q.t !== 'section'; }).length; }
+function fld(label, k, ph, sub) { return '<div class="fld"><label>' + esc(label) + (sub ? ' <small>' + esc(sub) + '</small>' : '') + '</label><input type="text" data-c="' + k + '" value="' + esc(M.course[k]) + '" placeholder="' + esc(ph || '') + '"></div>'; }
+function sw(label, k) { return '<label class="sw"><input type="checkbox" data-c="' + k + '"' + (M.course[k] ? ' checked' : '') + '> ' + esc(label) + '</label>'; }
+function infoView() {
+  var c = M.course;
+  return '<div class="grid2">' + fld('ชื่อหลักสูตร (ไทย)', 'th', 'เช่น การอ่านแบบงาน') + fld('ชื่อหลักสูตร (中文)', 'cn', '例如：图纸识读', 'ไม่บังคับ') + '</div>' +
+    '<div class="grid2"><div class="fld"><label>รายละเอียด (ไทย) <small>ไม่บังคับ</small></label><textarea data-c="dth">' + esc(c.dth) + '</textarea></div>' +
+    '<div class="fld"><label>รายละเอียด (中文) <small>ไม่บังคับ</small></label><textarea data-c="dcn">' + esc(c.dcn) + '</textarea></div></div>' +
+    '<h3>รูปแบบแบบทดสอบ</h3>' + sw('มีแบบทดสอบก่อนเรียน', 'pre') + sw('มีแบบทดสอบหลังเรียน', 'post') +
+    (c.pre && c.post ? sw('หลังเรียนใช้ข้อสอบชุดเดียวกับก่อนเรียน', 'postSame') : '') + sw('สลับลำดับตัวเลือกของแต่ละข้อ', 'shuffle') +
+    '<div class="grid2" style="margin-top:10px"><div class="fld"><label>เกณฑ์ผ่านของแบบทดสอบหลังเรียน (%) <small>0 = ไม่มีเกณฑ์ผ่าน</small></label><input type="number" min="0" max="100" data-c="passPct" value="' + esc(c.passPct) + '"></div>' +
+    '<div class="fld"><label>ทำได้สูงสุดกี่ครั้งต่อคน <small>0 = ไม่จำกัด</small></label><input type="number" min="0" max="20" data-c="maxTry" value="' + esc(c.maxTry) + '"></div></div>' +
+    '<div class="note">ก่อนเรียนแสดง "เกณฑ์คะแนนความเข้าใจ (%)" · ถ้ามีแบบทดสอบก่อนเรียน ผู้ทำแบบทดสอบหลังเรียนต้องเคยทำแบบทดสอบก่อนเรียนของหลักสูตรนี้แล้ว (ค้นหาด้วยรหัสพนักงานหรือชื่อ) · ตารางผลแสดงรอบที่ได้คะแนนสูงสุด</div>' +
+    (c.id ? '<div class="nav"><button class="btn r sm" data-hide="1">🗑 ซ่อนหลักสูตรนี้</button></div>' : '');
+}
+function sessView() {
+  return '<div class="sub">แต่ละรอบมี QR Code / ลิงก์ของตัวเอง ผลคะแนนเลือกดูแยกตามรอบได้ · ผู้ทำแบบทดสอบที่เปิดลิงก์ของหลักสูตร (ไม่ระบุรอบ) จะได้เลือกรอบเอง</div>' +
+    '<div class="srow" style="font-size:13px;font-weight:700;color:var(--mute)"><span>วันที่</span><span>เริ่ม</span><span>สิ้นสุด</span><span>สถานที่</span><span>วิทยากร</span><span>หมายเหตุ</span><span></span></div>' +
+    M.sessions.map(function (s, i) {
+      return '<div class="srow">' + [['date', 'date'], ['start', 'time'], ['end', 'time'], ['place', 'text'], ['trainer', 'text'], ['note', 'text']].map(function (f) {
+        return '<input type="' + f[1] + '" data-s="' + i + '" data-k="' + f[0] + '" value="' + esc(s[f[0]] || '') + '">'; }).join('') +
+        '<button class="x-b" data-delsess="' + i + '">✕</button></div>';
+    }).join('') + (M.sessions.length ? '' : '<div class="empty">' + esc(L.noSession) + '</div>') +
+    '<div class="nav"><button class="btn s sm" data-addsess="1">＋ เพิ่มรอบการอบรม</button></div>';
+}
+function formView(set) {
+  var F = M[set], n = 0, scored = 0, pts = 0;
+  F.items.forEach(function (q) { if ((q.t === 'choice' || q.t === 'multi') && q.a.length) { scored++; pts += +q.p || 0; } });
+  var h = '<div class="sum-q">' + count(F) + ' คำถาม · คิดคะแนน ' + scored + ' ข้อ · คะแนนเต็ม ' + Math.round(pts * 100) / 100 +
+    (set === 'post' && M.course.passPct ? ' · ผ่านที่ ' + Math.round(pts * M.course.passPct) / 100 + ' คะแนน' : '') + '</div>' +
+    '<div class="nav" style="margin-bottom:12px"><button class="ib" data-import="' + set + '">📥 วางข้อสอบจากข้อความ</button>' +
+    (set === 'post' ? '<button class="ib" data-copypre="1">⧉ คัดลอกจากชุดก่อนเรียน</button>' : '') + '</div>';
+  h += F.items.map(function (q, i) {
+    if (q.t !== 'section') n++;
+    var top = '<div class="top"><span class="no">' + (q.t === 'section' ? '§ หัวข้อ' : 'ข้อ ' + n) + '</span><select data-q="' + i + '" data-k="t">' +
+      TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (q.t === t[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') + '</select>' +
+      '<button class="ib" data-up="' + i + '" title="ขึ้น">↑</button><button class="ib" data-down="' + i + '" title="ลง">↓</button>' +
+      '<button class="ib" data-dup="' + i + '" title="ทำสำเนา">⧉</button><button class="ib" data-del="' + i + '" title="ลบ" style="background:#FEE2E2;color:#991B1B">✕</button></div>';
+    var body = '<input type="text" data-q="' + i + '" data-k="th.q" value="' + esc(q.th.q) + '" placeholder="' + (q.t === 'section' ? 'ชื่อหัวข้อ (ไทย)' : 'คำถาม (ไทย)') + '">' +
+      '<input type="text" data-q="' + i + '" data-k="cn.q" value="' + esc(q.cn.q) + '" placeholder="' + (q.t === 'section' ? '标题 (中文) ไม่บังคับ' : '问题 (中文) ไม่บังคับ') + '">';
+    if (q.t === 'choice' || q.t === 'multi') {
+      body += q.th.o.map(function (o, j) {
+        return '<div class="orow"><button class="ok-b' + (q.a.indexOf(j) >= 0 ? ' on' : '') + '" data-ans="' + i + ':' + j + '" title="คำตอบที่ถูก">✔</button>' +
+          '<input type="text" data-q="' + i + '" data-k="th.o.' + j + '" value="' + esc(o) + '" placeholder="ตัวเลือก ' + (j + 1) + '">' +
+          '<input class="cn" type="text" data-q="' + i + '" data-k="cn.o.' + j + '" value="' + esc(q.cn.o[j] || '') + '" placeholder="选项 ' + (j + 1) + ' (中文)">' +
+          '<button class="x-b" data-delopt="' + i + ':' + j + '">✕</button></div>';
+      }).join('') + '<button class="ib" data-addopt="' + i + '">＋ ตัวเลือก</button>' +
+        '<div class="foot"><span>' + (q.a.length ? '✔ = คำตอบที่ถูก (คิดคะแนน)' : 'ยังไม่เลือกคำตอบที่ถูก = ไม่คิดคะแนน') + '</span>' +
+        '<label>คะแนน <input type="number" min="0" step="0.5" data-q="' + i + '" data-k="p" value="' + esc(q.p) + '"></label>';
+    } else if (q.t !== 'section') body += '<div class="foot"><span>' + (q.t === 'scale' ? 'ให้คะแนน 1–5 (ไม่คิดคะแนน)' : 'พิมพ์คำตอบ (ไม่คิดคะแนน)') + '</span>';
+    if (q.t !== 'section') body += '<label class="sw" style="margin:0"><input type="checkbox" data-q="' + i + '" data-k="r"' + (q.r ? ' checked' : '') + '> ต้องตอบ</label></div>';
+    return '<div class="it' + (q.t === 'section' ? ' sec' : '') + '" id="it-' + i + '">' + top + body + '</div>';
+  }).join('');
+  return h + '<div class="nav"><button class="btn s sm" data-add="choice">＋ เพิ่มคำถาม</button><button class="btn s sm" data-add="section">＋ เพิ่มหัวข้อ</button></div>';
+}
+
+function setPath(o, path, v) { var k = path.split('.'); for (var i = 0; i < k.length - 1; i++) o = o[k[i]]; o[k[k.length - 1]] = v; }
+app.addEventListener('input', function (e) { change(e.target, false); });
+app.addEventListener('change', function (e) { change(e.target, true); });
+function change(t, final) {
+  var d = t.dataset, v = t.type === 'checkbox' ? t.checked : t.value;
+  if (d.c) { M.course[d.c] = t.type === 'number' ? (v === '' ? '' : +v) : v; if (final && t.type === 'checkbox') { if (d.c === 'pre' && !v && !M.course.post) M.course.post = true; render(); } return; }
+  if (d.s) { M.sessions[+d.s][d.k] = v; return; }
+  if (d.q != null && d.k) {
+    var q = M[tab].items[+d.q];
+    if (d.k === 't') { if (final) { retype(q, v); render(); } return; }
+    setPath(q, d.k, d.k === 'p' ? +v : v);
+  }
+}
+function retype(q, t) {
+  var was = q.t; q.t = t;
+  if (t === 'section') { delete q.a; delete q.p; delete q.r; delete q.th.o; delete q.cn.o; return; }
+  if (!q.th.o) { q.th.o = ['', '', '', '']; q.cn.o = ['', '', '', '']; }
+  if (q.a == null) q.a = []; if (q.p == null) q.p = 1; if (q.r == null) q.r = true;
+  if (t === 'choice' && q.a.length > 1) q.a = q.a.slice(0, 1);
+  if (t === 'text' || t === 'scale') q.a = [];
+}
+function mv(arr, i, j) { if (j < 0 || j >= arr.length) return; var x = arr.splice(i, 1)[0]; arr.splice(j, 0, x); }
+app.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var d = b.dataset, F = M && M[tab], p;
+  if (d.login) return login(document.getElementById('pw').value);
+  if (d.tab) { tab = d.tab; render(); window.scrollTo(0, 0); return; }
+  if (d.save) return save(b);
+  if (d.hide) { if (confirm('ซ่อนหลักสูตรนี้จากหน้าแรก? (ข้อมูลคะแนนยังอยู่ในชีต)')) { M.course.active = false; save(b, true); } return; }
+  if (d.addsess) { var last = M.sessions[M.sessions.length - 1] || {}; M.sessions.push({ id: '', date: '', start: last.start || '08:30', end: last.end || '', place: last.place || '', trainer: last.trainer || '', note: '' }); render(); return; }
+  if (d.delsess) { if (confirm('ลบรอบนี้?')) { M.sessions.splice(+d.delsess, 1); render(); } return; }
+  if (d.add) { F.items.push(newItem(d.add)); render(); var el = document.getElementById('it-' + (F.items.length - 1)); if (el) { el.scrollIntoView({ block: 'center' }); el.querySelector('input').focus(); } return; }
+  if (d.up) { mv(F.items, +d.up, +d.up - 1); render(); return; }
+  if (d.down) { mv(F.items, +d.down, +d.down + 1); render(); return; }
+  if (d.dup) { var c = JSON.parse(JSON.stringify(F.items[+d.dup])); c.id = uid(); F.items.splice(+d.dup + 1, 0, c); render(); return; }
+  if (d.del) { if (confirm('ลบข้อนี้?')) { F.items.splice(+d.del, 1); render(); } return; }
+  if (d.ans) {
+    p = d.ans.split(':'); var q = F.items[+p[0]], j = +p[1], k = q.a.indexOf(j);
+    if (q.t === 'choice') q.a = k >= 0 ? [] : [j]; else if (k >= 0) q.a.splice(k, 1); else q.a.push(j);
+    render(); return;
+  }
+  if (d.addopt) { var qq = F.items[+d.addopt]; qq.th.o.push(''); qq.cn.o.push(''); render(); return; }
+  if (d.delopt) {
+    p = d.delopt.split(':'); var q2 = F.items[+p[0]], j2 = +p[1];
+    q2.th.o.splice(j2, 1); q2.cn.o.splice(j2, 1);
+    q2.a = q2.a.filter(function (x) { return x !== j2; }).map(function (x) { return x > j2 ? x - 1 : x; });
+    render(); return;
+  }
+  if (d.copypre) { if (!M.post.items.length || confirm('แทนที่ข้อสอบหลังเรียนทั้งหมดด้วยชุดก่อนเรียน?')) { M.post = JSON.parse(JSON.stringify(M.pre)); M.post.items.forEach(function (x) { x.id = uid(); }); render(); } return; }
+  if (d.import) return importPop(d.import);
+});
+
+// paste questions: one per line "question | correct answer | wrong | wrong ..."; a line starting with # is a section
+function importPop(set) {
+  document.getElementById('pop').innerHTML = '<div class="modal"><div class="card"><h2>📥 วางข้อสอบจากข้อความ</h2>' +
+    '<div class="sub">บรรทัดละ 1 ข้อ: <b>คำถาม | คำตอบที่ถูก | ตัวเลือกผิด | ตัวเลือกผิด …</b><br>บรรทัดที่ขึ้นต้นด้วย # = หัวข้อ · ถ้ามีภาษาจีนให้ต่อท้ายด้วย || แล้วเขียนแบบเดียวกัน<br>' +
+    'ตัวอย่าง: <code>CPS ย่อมาจากอะไร | Changan Production System | Car Product Service</code></div>' +
+    '<textarea id="imp" style="min-height:220px"></textarea><div class="nav"><button class="btn s" data-x="1">ยกเลิก</button><button class="btn p" data-doimp="' + set + '">เพิ่มต่อท้าย</button></div></div></div>';
+}
+document.getElementById('pop').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.x) { document.getElementById('pop').innerHTML = ''; return; }
+  if (b.dataset.doimp) {
+    var F = M[b.dataset.doimp], added = 0;
+    document.getElementById('imp').value.split(/\r?\n/).forEach(function (line) {
+      line = line.trim(); if (!line) return;
+      var parts = line.split('||'), th = parts[0].trim(), cn = (parts[1] || '').trim();
+      if (th.charAt(0) === '#') { var s = newItem('section'); s.th.q = th.replace(/^#+\s*/, ''); s.cn.q = cn.replace(/^#+\s*/, ''); F.items.push(s); added++; return; }
+      var a = th.split('|').map(function (x) { return x.trim(); }), c = cn ? cn.split('|').map(function (x) { return x.trim(); }) : [];
+      if (a.length < 2) return;
+      var q = newItem('choice'); q.th.q = a[0]; q.th.o = a.slice(1); q.cn.q = c[0] || ''; q.cn.o = a.slice(1).map(function (x, i) { return c[i + 1] || ''; }); q.a = [0];
+      F.items.push(q); added++;
+    });
+    // drop the empty starter question once real ones are in
+    F.items = F.items.filter(function (q) { return q.t === 'section' || q.th.q || (q.th.o || []).some(String); });
+    document.getElementById('pop').innerHTML = ''; M.course.shuffle = true; render();
+    flash('เพิ่ม ' + added + ' รายการ (คำตอบที่ถูกคือตัวเลือกแรก ระบบจะสลับลำดับตัวเลือกให้)');
+  }
+});
+function flash(t) { var m = document.getElementById('okm'); if (m) { m.textContent = t; m.style.display = 'block'; } }
+function problem() {
+  var c = M.course;
+  if (!String(c.th).trim()) return ['info', 'กรุณาใส่ชื่อหลักสูตร (ไทย)'];
+  var sets = [];
+  if (c.pre) sets.push('pre'); if (c.post && !c.postSame) sets.push('post');
+  for (var s = 0; s < sets.length; s++) {
+    var items = M[sets[s]].items;
+    for (var i = 0; i < items.length; i++) {
+      var q = items[i];
+      if (!String(q.th.q).trim()) return [sets[s], 'มีคำถาม / หัวข้อที่ยังไม่ได้ใส่ข้อความ', i];
+      if ((q.t === 'choice' || q.t === 'multi') && q.th.o.filter(function (o) { return String(o).trim(); }).length < 2) return [sets[s], 'ข้อแบบตัวเลือกต้องมีอย่างน้อย 2 ตัวเลือก', i];
+    }
+  }
+  for (var k = 0; k < M.sessions.length; k++) if (!M.sessions[k].date) return ['sess', 'กรุณาใส่วันที่ของทุกรอบการอบรม'];
+  return null;
+}
+function save(b, leave) {
+  if (busy) return;
+  var pr = M.course.active === false ? null : problem();
+  if (pr) {
+    tab = pr[0]; render();
+    var m = document.getElementById('msg'); m.textContent = pr[1]; m.style.display = 'block';
+    if (pr[2] != null) { var el = document.getElementById('it-' + pr[2]); el.classList.add('err'); el.scrollIntoView({ block: 'center' }); }
+    return;
+  }
+  busy = true; b.disabled = true; b.textContent = L.sending;
+  google.script.run.withSuccessHandler(function (r) {
+    busy = false; M.course.id = r.id;
+    if (leave) { var a = document.createElement('a'); a.href = link('page=home&v=train'); a.target = '_top'; document.body.appendChild(a); a.click(); return; }
+    // reload so new sessions get their IDs
+    google.script.run.withSuccessHandler(function (d) { M.sessions = d.sessions; render(); flash('✅ บันทึกแล้ว · ลิงก์หลักสูตร: ' + link('page=course&c=' + r.id)); }).adminLoad(pass, r.id);
+  }).withFailureHandler(function (e) { busy = false; b.disabled = false; b.textContent = '💾 บันทึก'; var m = document.getElementById('msg'); m.textContent = adminErr(e); m.style.display = 'block'; })
+    .adminSave(pass, M);
+}
+
+var saved = ''; try { saved = sessionStorage.getItem('cpsAdmin') || ''; } catch (e) {}
+if (saved) login(saved); else loginView();
+</script>
+</body>
+</html>

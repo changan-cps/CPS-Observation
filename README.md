@@ -12,6 +12,32 @@ Shared assets for CPS web apps (Changan Rayong Plant).
 
 `index.html` embeds the Apps Script web app; responses are stored in the Google Sheet.
 
+## Home page: annual survey and training courses
+
+https://changan-cps.github.io/CPS-Observation/ now opens a home page (`?page=home`):
+
+- **แบบสำรวจประจำปี** → list of years → the survey (`?page=survey`) and its dashboard (`?page=dash`) of that year.
+  Years are kept in the `Surveys` sheet (or edited from the home page with the admin password); a link is a page name or a full URL.
+- **แบบทดสอบการอบรม** → list of courses → one course (`?page=course&c=<id>`): its training sessions (date, time, place, trainer),
+  pre-test / post-test links and QR codes per session, results (`?page=cdash&c=<id>`) and the editor (`?page=cedit&c=<id>`).
+  The original CPS pre/post-test is listed there too with its own pages.
+
+Course editor (admin password, Script Property `ADMIN_PASS`): course name (ไทย / 中文), pre-test and/or post-test, post-test with
+the same or its own questions, pass mark %, attempts per person, option shuffling, sessions, and questions like Google Forms:
+single choice with answer key, multiple choice (checkbox), short text, rating 1–5 and section headers; questions can be pasted
+as text (`question | correct | wrong | …`, `# section`, `|| 中文 …`). Only choice questions with a marked answer are scored.
+
+Taking a test (`?page=ct&c=<id>&set=pre|post[&s=<session>]`): pick the session (unless the link has it), fill in the details,
+answer. A course with a pre-test only lets people who took it do the post-test (found by any part of ID or name). No answer key
+is shown or sent to the page. Results: per person best round, before/after comparison, filters by session and workshop,
+Excel with the score table and every answer.
+
+Sheets: `Surveys`, `Courses`, `CourseForms` (questions as JSON per course and set), `Sessions`, `CourseAnswers`.
+
+Install: add `Training` (script) and HTML files `TrainCommon`, `Home`, `CourseTest`, `CourseDash`, `CourseEdit` from `apps-script/`,
+and make the first line of `doGet(e)` in `Code.gs`:
+`var tp = e && e.parameter && e.parameter.page; var rp = routePage_(e, tp || 'home'); if (rp) return rp;`
+
 ## Pre-test / Post-test (แบบทดสอบก่อนเรียน / หลังเรียน)
 
 - Pre-test: https://changan-cps.github.io/CPS-Observation/?page=pre
@@ -23,8 +49,7 @@ To install in the Apps Script project of CPS Survey:
 
 1. Add a script file `Tests` and paste `apps-script/Tests.gs`.
 2. Add HTML files `Test` and `TestDash` and paste `apps-script/Test.html` and `apps-script/TestDash.html`.
-3. In `Code.gs`, add this as the first line inside `doGet(e)`:
-   `var tp = e && e.parameter && e.parameter.page; if (tp === 'pre' || tp === 'post' || tp === 'test') return testPage_(e, tp);`
+3. In `Code.gs`, the first line inside `doGet(e)` is the routing line shown above (it also opens `?page=pre`, `post`, `test`).
 4. Deploy → Manage deployments → edit the existing deployment → New version (the web app URL stays the same).
 
 The questions (15 pre-test, 30 post-test) are created in the `TestQuestions` and `TestQuestionsPost` sheets on first use and can be edited there
