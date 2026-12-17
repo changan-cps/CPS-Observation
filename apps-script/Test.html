@@ -143,10 +143,12 @@ function summary() {
     '<button class="btn p" data-close="1">' + esc(L.close) + '</button></div></div>';
   if (!POST) return h + '<div class="note">' + esc(L.preDone) + '</div>' + foot;
   if (res.pre) {
-    var d = res.score - res.pre.score;
+    var eq = res.pre.total === res.total;   // different number of questions: compare percentages
+    var d = eq ? res.score - res.pre.score : Math.round(res.score * 100 / res.total) - Math.round(res.pre.score * 100 / Math.max(1, res.pre.total));
+    var dn = Math.abs(d) + (eq ? '' : '%');
     h += '<div class="cmp"><div><span>' + esc(L.pre) + '</span><b>' + res.pre.score + '/' + res.pre.total + '</b></div><i>→</i>' +
       '<div class="now"><span>' + esc(L.post) + '</span><b>' + res.score + '/' + res.total + '</b></div></div>' +
-      '<div class="delta ' + (d > 0 ? 'g' : d < 0 ? 'r' : 'a') + '">' + esc(d > 0 ? fill(L.gain, { n: d }) : d < 0 ? fill(L.drop, { n: -d }) : L.same) + '</div>';
+      '<div class="delta ' + (d > 0 ? 'g' : d < 0 ? 'r' : 'a') + '">' + esc(d > 0 ? fill(L.gain, { n: dn }) : d < 0 ? fill(L.drop, { n: dn }) : L.same) + '</div>';
   } else {
     h += '<div class="note">' + esc(L.noPre) + '</div>';
   }

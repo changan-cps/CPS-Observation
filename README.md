@@ -28,7 +28,8 @@ To install in the Apps Script project of CPS Survey:
 4. Deploy → Manage deployments → edit the existing deployment → New version (the web app URL stays the same).
 
 The 15 questions are created in a `TestQuestions` sheet on first use and can be edited there
-(`question | correct answer | wrong | wrong | wrong`). Answers go to the `Tests` sheet; pre and post are matched by employee ID.
+(`question | correct answer | wrong | wrong | wrong`). The post-test uses its own set from a `TestQuestionsPost` sheet
+(same layout); while that sheet has no questions it uses the pre-test set. Answers go to the `Tests` sheet; pre and post are matched by employee ID.
 
 Links from the existing pages (edits made directly in the Apps Script project):
 

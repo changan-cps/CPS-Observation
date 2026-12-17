@@ -1,7 +1,8 @@
 // CPS Survey 2026 – pre-test / post-test (แบบทดสอบก่อนเรียน / หลังเรียน · 课前 / 课后测试)
 // Pre-test: <web app URL>?page=pre     Post-test: <web app URL>?page=post     Results: <web app URL>?page=test
-// Admin: edit the questions in the "TestQuestions" sheet; answers are stored in the "Tests" sheet.
-// Pre and post use the same questions and are matched by employee ID.
+// Admin: edit the questions in the "TestQuestions" sheet (pre-test) and the "TestQuestionsPost" sheet (post-test);
+// answers are stored in the "Tests" sheet. Pre and post are matched by employee ID.
+// While the post-test has no questions of its own, it uses the pre-test questions.
 // Each employee ID can take each test TEST_MAX times (a web app cannot see the visitor's IP address, so the limit is per employee ID); the latest attempt is the one that counts.
 //
 // Code.gs needs one line, as the first line inside doGet(e):
@@ -52,13 +53,18 @@ var TEST_Q = [
       '货架上的料盒堆叠超过规定高度时应怎么做 | 减少到规定高度以内，并通知补料负责人 | 只要没倒就不管 | 用绳子绑住 | 每排堆成一样高']
 ];
 
+// Post-test questions, same format as TEST_SEC / TEST_Q. Empty = no own set yet: the post-test then uses the pre-test questions,
+// until a "TestQuestionsPost" sheet with questions exists (copy the "TestQuestions" sheet, rename it and edit the rows).
+var TEST_SEC_POST = [];   // empty = same section names as the pre-test
+var TEST_Q_POST = [];
+
 var TEST_TXT = {
   th: {
     preTitle: 'แบบทดสอบก่อนเรียน CPS', postTitle: 'แบบทดสอบหลังเรียน CPS',
     preIntro: 'ทำก่อนเริ่มอบรม เพื่อวัดความรู้พื้นฐาน · {n} ข้อ', postIntro: 'ทำหลังจบการอบรม เพื่อวัดความรู้ที่เพิ่มขึ้น · {n} ข้อ',
     info: 'ข้อมูลผู้ทำแบบทดสอบ', emp: 'รหัสพนักงาน', empPh: 'เช่น 12345', name: 'ชื่อ-นามสกุล', sec: 'หมวด',
     pre: 'ก่อนเรียน', post: 'หลังเรียน', score: 'คะแนนของคุณ',
-    preDone: 'บันทึกคะแนนก่อนเรียนแล้ว เฉลยจะแสดงหลังทำแบบทดสอบหลังเรียน',
+    preDone: 'บันทึกคะแนนก่อนเรียนแล้ว',
     close: 'ปิด', retry: 'ทำแบบทดสอบอีกครั้ง', tries: 'ทำแล้ว {n}/{m} ครั้ง',
     limit: 'รหัสพนักงานนี้ทำแบบทดสอบครบ {m} ครั้งแล้ว ไม่สามารถทำซ้ำได้',
     bye: 'บันทึกคะแนนเรียบร้อยแล้ว', byeSub: 'ปิดหน้านี้ได้เลย ขอบคุณที่ทำแบบทดสอบ 🙏',
@@ -74,7 +80,7 @@ var TEST_TXT = {
     preIntro: '培训开始前填写，了解基础知识 · 共 {n} 题', postIntro: '培训结束后填写，了解学习效果 · 共 {n} 题',
     info: '答题人信息', emp: '工号', empPh: '例如：12345', name: '姓名', sec: '第',
     pre: '课前', post: '课后', score: '您的得分',
-    preDone: '课前成绩已记录，答案将在完成课后测试后显示',
+    preDone: '课前成绩已记录',
     close: '关闭', retry: '再测一次', tries: '已答 {n}/{m} 次',
     limit: '该工号已完成 {m} 次测试，不能再次作答',
     bye: '成绩已记录', byeSub: '可以关闭此页面，感谢您的参与 🙏',
@@ -123,15 +129,19 @@ function testSheet_(ss) {
   return sh;
 }
 
-// "TestQuestions" sheet: rows s1, s2, ... = section names; rows t1, t2, ... = questions (column B = section number).
-function testBank_(ss) {
+// Question sheet: rows s1, s2, ... = section names; rows t1, t2, ... = questions (column B = section number).
+// type 'post' reads "TestQuestionsPost"; if that has no questions, the pre-test set is returned with same: true.
+function testBank_(ss, type) {
   ss = ss || ss_();
-  var sh = ss.getSheetByName('TestQuestions');
+  var post = type === 'post', name = post ? 'TestQuestionsPost' : 'TestQuestions';
+  var Q = post ? TEST_Q_POST : TEST_Q, S = post && TEST_SEC_POST.length ? TEST_SEC_POST : TEST_SEC;
+  var sh = ss.getSheetByName(name);
+  if (!sh && post && !Q.length) return testSame_(ss);
   if (!sh) {
-    sh = ss.insertSheet('TestQuestions');
+    sh = ss.insertSheet(name);
     testHead_(sh, ['Key (อย่าแก้ / 勿改)', 'หมวด / 部分', 'ภาษาไทย', '中文', 'หมายเหตุ / 备注']);
-    var rows = TEST_SEC.map(function (s, i) { return ['s' + (i + 1), i + 1, s[0], s[1], 'ชื่อหมวด · 部分名称']; })
-      .concat(TEST_Q.map(function (q, i) {
+    var rows = S.map(function (s, i) { return ['s' + (i + 1), i + 1, s[0], s[1], 'ชื่อหมวด · 部分名称']; })
+      .concat(Q.map(function (q, i) {
         return ['t' + (i + 1), q[0], q[1], q[2], i ? '' : 'คำถาม | คำตอบที่ถูก | ตัวเลือกผิด 3 ข้อ (ระบบสลับลำดับให้เอง) · 题目 | 正确答案 | 3 个错误选项（系统自动打乱）'];
       }));
     sh.getRange(2, 1, rows.length, 5).setValues(rows).setWrap(true).setVerticalAlignment('top');
@@ -149,8 +159,10 @@ function testBank_(ss) {
       qs.push({ k: k, s: +v[i][1] || 0, th: a, cn: b });
     }
   }
+  if (post && !qs.length) return testSame_(ss);
   return { sec: sec, qs: qs };
 }
+function testSame_(ss) { var b = testBank_(ss, 'pre'); b.same = true; return b; }
 
 function testTxt_() {
   var cfg = getConfig(), out = {};
@@ -164,7 +176,7 @@ function testTxt_() {
 
 // The page gets the options already shuffled and without any mark on the correct one; scoring happens in submitTest.
 function testConfig_(mode) {
-  var bank = testBank_();
+  var bank = testBank_(null, mode);
   var qs = bank.qs.map(function (q) {
     var n = q.th.length - 1, perm = [];
     for (var i = 0; i < n; i++) perm.push(i + 1);
@@ -185,7 +197,7 @@ function submitTest(r) {
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    var ss = ss_(), qs = testBank_(ss).qs, ans = r.ans || {};
+    var ss = ss_(), qs = testBank_(ss, type).qs, ans = r.ans || {};
     var score = 0, detail = '', wrong = [];
     qs.forEach(function (q, i) {
       var a = q[lang], ok = String(ans[q.k] == null ? '' : ans[q.k]).trim() === a[1];
@@ -226,7 +238,8 @@ function testUsed(emp, type) {
 // Results page: all test rows + question texts in one call.
 function getTestDash() { return testDash_(); }
 function testDash_() {
-  var ss = ss_(), bank = testBank_(ss);
+  var ss = ss_(), bank = testBank_(ss, 'pre'), pb = testBank_(ss, 'post');
+  function texts(b) { return b.qs.map(function (q) { return { s: q.s, th: q.th[0], cn: q.cn[0] }; }); }
   var v = testSheet_(ss).getDataRange().getValues();
   v.shift();
   v.forEach(function (row) {
@@ -235,6 +248,6 @@ function testDash_() {
   });
   return {
     rows: v, txt: testTxt_(), sheet: ss.getUrl(), sec: bank.sec,
-    qs: bank.qs.map(function (q) { return { s: q.s, th: q.th[0], cn: q.cn[0] }; })
+    qs: texts(bank), secPost: pb.sec, qsPost: texts(pb), split: !pb.same   // split: the post-test has its own questions
   };
 }

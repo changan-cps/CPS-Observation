@@ -31,6 +31,7 @@
   .pair { display:grid; grid-template-columns:minmax(120px,34%) 1fr 54px; gap:4px 8px; align-items:center; padding:6px 0; border-top:1px solid var(--line); }
   .pair:first-of-type { border-top:none; }
   .pair .nm { grid-row:span 2; line-height:1.35; }
+  .pair.one .nm { grid-row:auto; }
   .pair .t { height:12px; background:var(--soft); border-radius:4px; overflow:hidden; }
   .pair .t i { display:block; height:100%; border-radius:4px; }
   .pair .p { text-align:right; font-weight:700; font-size:12.5px; white-space:nowrap; }
@@ -92,7 +93,7 @@ function chrome() {
 }
 function load() {
   document.getElementById('upd').textContent = '…';
-  google.script.run.withSuccessHandler(function (d) { if (d && d.rows) { D.rows = d.rows; D.qs = d.qs; D.sec = d.sec; } draw(); })
+  google.script.run.withSuccessHandler(function (d) { if (d && d.rows) { ['rows', 'qs', 'sec', 'qsPost', 'secPost', 'split'].forEach(function (k) { D[k] = d[k]; }); } draw(); })
     .withFailureHandler(function (err) { document.getElementById('upd').textContent = '⚠ ' + err.message; })
     .getTestDash();
 }
@@ -146,10 +147,15 @@ function draw() {
   if (!P.length) { document.getElementById('main').innerHTML = h + '<div class="panel"><div class="empty">' + esc(L.none) + '</div></div>'; return; }
 
   // by section
+  // the post-test can have its own questions: each side is counted with its own question numbers, matched by section number
   var secs = [];
-  D.qs.forEach(function (q, i) { var s = secs.filter(function (x) { return x.s === q.s; })[0]; if (!s) { s = { s: q.s, idx: [] }; secs.push(s); } s.idx.push(i); });
+  function sec(n) { var s = secs.filter(function (x) { return x.s === n; })[0]; if (!s) { s = { s: n, a: [], b: [] }; secs.push(s); } return s; }
+  D.qs.forEach(function (q, i) { sec(q.s).a.push(i); });
+  D.qsPost.forEach(function (q, i) { sec(q.s).b.push(i); });
+  secs.sort(function (x, y) { return x.s - y.s; });
   h += '<div class="panel half"><h2>' + esc(L.bySec) + '</h2>' + leg + secs.map(function (s) {
-    return pair(esc((D.sec[s.s] ? s.s + '. ' + D.sec[s.s][lang] : '–')), right(pre, s.idx), right(post, s.idx)); }).join('') + '</div>';
+    var nm = D.sec[s.s] || D.secPost[s.s];
+    return pair(esc(nm ? s.s + '. ' + nm[lang] : '–'), s.a.length ? right(pre, s.a) : null, s.b.length ? right(post, s.b) : null); }).join('') + '</div>';
 
   // by workshop
   var depts = L.deptO.map(function (n, i) { return { n: n, P: P.filter(function (p) { return +p.row[C.dept] === i + 1; }) }; }).filter(function (d) { return d.P.length; });
@@ -162,8 +168,17 @@ function draw() {
     }).join('') + '</table></div></div>';
 
   // by question
-  h += '<div class="panel"><h2>' + esc(L.byQ) + '</h2>' + leg + D.qs.map(function (q, i) {
-    return pair((i + 1) + '. ' + esc(q[lang]), right(pre, [i]), right(post, [i])); }).join('') + '</div>';
+  if (!D.split) {
+    h += '<div class="panel"><h2>' + esc(L.byQ) + '</h2>' + leg + D.qs.map(function (q, i) {
+      return pair((i + 1) + '. ' + esc(q[lang]), right(pre, [i]), right(post, [i])); }).join('') + '</div>';
+  } else {
+    [[L.pre, D.qs, pre, 'var(--pre)'], [L.post, D.qsPost, post, 'var(--blue)']].forEach(function (x) {
+      h += '<div class="panel half"><h2>' + esc(L.byQ) + '<small>' + esc(x[0]) + ' · ' + x[2].length + ' ' + esc(L.people) + '</small></h2>' + x[1].map(function (q, i) {
+        var v = right(x[2], [i]);
+        return '<div class="pair one"><span class="nm">' + (i + 1) + '. ' + esc(q[lang]) + '</span><div class="t"><i style="width:' + (v || 0) + '%;background:' + x[3] + '"></i></div><span class="p">' + show(v) + '</span></div>';
+      }).join('') + '</div>';
+    });
+  }
 
   h += '<div class="panel"><h2>' + esc(L.list) + '<small>' + P.length + ' ' + esc(L.people) + '</small></h2>' +
     '<input class="find" id="find" type="text" placeholder="' + esc(L.search) + '" value="' + esc(find) + '"><div class="scroll" id="plist"></div></div>';
@@ -178,15 +193,16 @@ function listPeople() {
   document.getElementById('plist').innerHTML = P.length ? '<table><tr><th>' + esc(L.emp) + '</th><th>' + esc(L.name) + '</th><th>Workshop</th><th>Team</th><th class="n">' + esc(L.pre) + '</th><th class="n">' + esc(L.post) + '</th><th class="n">' + esc(L.change) + '</th><th>' + esc(L.date) + '</th></tr>' +
     P.slice().reverse().slice(0, 300).map(function (p) {
       return '<tr><td>' + esc(p.emp) + '</td><td>' + esc(p.row[C.name]) + '</td><td>' + esc(deptName(p.row)) + '</td><td>' + esc(p.row[C.team]) + '</td><td class="n">' + sc(p.pre) + '</td><td class="n">' + sc(p.post) +
-        '</td><td class="n">' + delta(p.pre ? +p.pre[C.score] : null, p.post ? +p.post[C.score] : null, ' ' + esc(L.pts)) + '</td><td>' + esc(p.row[C.ts]) + '</td></tr>';
+        '</td><td class="n">' + (p.pre && p.post && +p.pre[C.total] !== +p.post[C.total] ? delta(avgPct([p.pre]), avgPct([p.post]), '%') : delta(p.pre ? +p.pre[C.score] : null, p.post ? +p.post[C.score] : null, ' ' + esc(L.pts))) + '</td><td>' + esc(p.row[C.ts]) + '</td></tr>';
     }).join('') + '</table>' : '<div class="empty">' + esc(L.none) + '</div>';
 }
 function exportCsv() {
   var rows = D.rows.filter(function (r) { return !fDept.value || +r[C.dept] === +fDept.value; });
-  var head = [L.date, L.pre + '/' + L.post, L.emp, L.name, 'Workshop', 'Team', L.pts, 'Total', '%'].concat(D.qs.map(function (q, i) { return 'Q' + (i + 1) + ' ' + q[lang]; }));
+  var nq = D.qs.length >= D.qsPost.length ? D.qs : D.qsPost;   // with two question sets the columns are only numbered
+  var head = [L.date, L.pre + '/' + L.post, L.emp, L.name, 'Workshop', 'Team', L.pts, 'Total', '%'].concat(nq.map(function (_, i) { return 'Q' + (i + 1) + (D.split ? '' : ' ' + D.qs[i][lang]); }));
   var out = [head].concat(rows.map(function (r) {
     return [r[C.ts], r[C.type] === 'post' ? L.post : L.pre, '="' + r[C.emp] + '"', r[C.name], deptName(r), r[C.team], r[C.score], r[C.total], pct(r[C.score], r[C.total])]
-      .concat(D.qs.map(function (_, i) { var c = String(r[C.det] || '').charAt(i); return c === '1' ? '✓' : c === '0' ? '✗' : ''; }));
+      .concat(nq.map(function (_, i) { var c = String(r[C.det] || '').charAt(i); return c === '1' ? '✓' : c === '0' ? '✗' : ''; }));
   }));
   var csv = out.map(function (row) { return row.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
   var a = document.createElement('a');
