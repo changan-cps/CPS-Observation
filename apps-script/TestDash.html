@@ -162,32 +162,25 @@ function load() {
     .getTestDash();
 }
 
-// one entry per employee: latest pre-test and latest post-test (an employee can retake each test)
+// An employee can take each test up to 3 times: the round with the highest score is the one shown (on a tie, the later one).
+function better(r, best) { return !best || +r[C.score] >= +best[C.score]; }
+// one entry per employee: best pre-test and best post-test
 function people(rows) {
   var map = {}, out = [];
   rows.forEach(function (r) {
     var k = String(r[C.emp]);
     if (!map[k]) { map[k] = { emp: k, pre: null, post: null }; out.push(map[k]); }
-    if (r[C.type] === 'pre') map[k].pre = r; else if (r[C.type] === 'post') map[k].post = r;
+    if (r[C.type] === 'pre' || r[C.type] === 'post') { if (better(r, map[k][r[C.type]])) map[k][r[C.type]] = r; }
   });
   out.forEach(function (p) { p.row = p.post || p.pre; });
   return out;
 }
 function avgPct(list) { return list.length ? list.reduce(function (s, r) { return s + (r[C.total] > 0 ? r[C.score] * 100 / r[C.total] : 0); }, 0) / list.length : null; }
-function right(list, idx) { // % of rows that answered the given question numbers correctly
-  var ok = 0, all = 0;
-  list.forEach(function (r) { var d = String(r[C.det] || ''); idx.forEach(function (i) { var c = d.charAt(i); if (c === '1') ok++; if (c === '1' || c === '0') all++; }); });
-  return all ? Math.round(ok * 100 / all) : null;
-}
 function show(v, unit) { return v === null ? '–' : Math.round(v) + (unit || '%'); }
 function delta(a, b, unit) {
   if (a === null || b === null) return '<span class="eq">–</span>';
   var d = Math.round(b) - Math.round(a);
   return '<span class="' + (d > 0 ? 'up' : d < 0 ? 'dn' : 'eq') + '">' + (d > 0 ? '▲ +' : d < 0 ? '▼ −' : '') + Math.abs(d) + (unit || '') + '</span>';
-}
-function pair(name, a, b) {
-  function bar(v, col) { return '<div class="t"><i style="width:' + (v || 0) + '%;background:' + col + '"></i></div><span class="p">' + show(v) + '</span>'; }
-  return '<div class="pair"><span class="nm">' + name + '</span>' + bar(a, 'var(--pre)') + bar(b, 'var(--blue)') + '</div>';
 }
 
 var view = [];
@@ -200,7 +193,6 @@ function draw() {
   var aPre = avgPct(pre), aPost = avgPct(post);
   var bPre = avgPct(both.map(function (p) { return p.pre; })), bPost = avgPct(both.map(function (p) { return p.post; }));
   document.getElementById('upd').textContent = new Date().toLocaleTimeString();
-  var leg = '<div class="leg"><span><b style="background:var(--pre)"></b>' + esc(L.pre) + '</span><span><b style="background:var(--blue)"></b>' + esc(L.post) + '</span></div>';
 
   var h = '<div class="panel"><div class="tiles">' +
     '<div class="tile"><div class="v">' + pre.length + ' <small>' + esc(L.people) + '</small></div><div class="l">' + esc(L.pre) + '</div><div class="e">' + esc(L.avg) + ' ' + show(aPre) + '</div></div>' +
@@ -210,47 +202,13 @@ function draw() {
     '</div></div>';
   if (!P.length) { document.getElementById('main').innerHTML = h + '<div class="panel"><div class="empty">' + esc(L.none) + '</div></div>'; return; }
 
-  // by section
-  // the post-test can have its own questions: each side is counted with its own question numbers, matched by section number
-  var secs = [];
-  function sec(n) { var s = secs.filter(function (x) { return x.s === n; })[0]; if (!s) { s = { s: n, a: [], b: [] }; secs.push(s); } return s; }
-  D.qs.forEach(function (q, i) { sec(q.s).a.push(i); });
-  D.qsPost.forEach(function (q, i) { sec(q.s).b.push(i); });
-  secs.sort(function (x, y) { return x.s - y.s; });
-  h += '<div class="panel half"><h2>' + esc(L.bySec) + '</h2>' + leg + secs.map(function (s) {
-    var nm = D.sec[s.s] || D.secPost[s.s];
-    return pair(esc(nm ? s.s + '. ' + nm[lang] : '–'), s.a.length ? right(pre, s.a) : null, s.b.length ? right(post, s.b) : null); }).join('') + '</div>';
-
-  // by workshop
-  var depts = L.depts.map(function (d) { return { n: d.n, P: P.filter(function (p) { return +p.row[C.dept] === d.c; }) }; }).filter(function (d) { return d.P.length; });
-  h += '<div class="panel half"><h2>' + esc(L.byDept) + '</h2><div class="scroll"><table><tr><th>Workshop</th><th class="n">' + esc(L.pre) + '</th><th class="n">' + esc(L.post) + '</th><th class="n">' + esc(L.avg) + ' ' + esc(L.pre) + '</th><th class="n">' + esc(L.avg) + ' ' + esc(L.post) + '</th><th class="n">' + esc(L.change) + '</th></tr>' +
-    depts.map(function (d) {
-      var a = d.P.filter(function (p) { return p.pre; }).map(function (p) { return p.pre; }), b = d.P.filter(function (p) { return p.post; }).map(function (p) { return p.post; });
-      var bo = d.P.filter(function (p) { return p.pre && p.post; });
-      return '<tr><td>' + esc(d.n) + '</td><td class="n">' + a.length + '</td><td class="n">' + b.length + '</td><td class="n">' + show(avgPct(a)) + '</td><td class="n">' + show(avgPct(b)) +
-        '</td><td class="n">' + delta(avgPct(bo.map(function (p) { return p.pre; })), avgPct(bo.map(function (p) { return p.post; })), '%') + '</td></tr>';
-    }).join('') + '</table></div></div>';
-
-  // by question
-  if (!D.split) {
-    h += '<div class="panel"><h2>' + esc(L.byQ) + '</h2>' + leg + D.qs.map(function (q, i) {
-      return pair((i + 1) + '. ' + esc(q[lang]), right(pre, [i]), right(post, [i])); }).join('') + '</div>';
-  } else {
-    [[L.pre, D.qs, pre, 'var(--pre)'], [L.post, D.qsPost, post, 'var(--blue)']].forEach(function (x) {
-      h += '<div class="panel half"><h2>' + esc(L.byQ) + '<small>' + esc(x[0]) + ' · ' + x[2].length + ' ' + esc(L.people) + '</small></h2>' + x[1].map(function (q, i) {
-        var v = right(x[2], [i]);
-        return '<div class="pair one"><span class="nm">' + (i + 1) + '. ' + esc(q[lang]) + '</span><div class="t"><i style="width:' + (v || 0) + '%;background:' + x[3] + '"></i></div><span class="p">' + show(v) + '</span></div>';
-      }).join('') + '</div>';
-    });
-  }
-
   h += '<div class="panel"><h2>' + esc(L.list) + '<small>' + P.length + ' ' + esc(L.people) + '</small></h2>' +
     '<input class="find" id="find" type="text" placeholder="' + esc(L.search) + '" value="' + esc(find) + '"><div class="scroll" id="plist"></div></div>';
   document.getElementById('main').innerHTML = h;
   document.getElementById('find').oninput = function (e) { find = e.target.value; listPeople(); };
   listPeople();
 }
-// ---- score table: one row per employee with the latest pre-test and the latest post-test, points per section
+// ---- score table: one row per employee with the best pre-test and the best post-test, points per section
 function num(v) { return v === null || v === '' || v == null ? '' : String(Math.round(v * 100) / 100); }
 function fill(t, o) { return String(t).replace(/\{(\w+)\}/g, function (m, k) { return o[k] == null ? '' : o[k]; }); }
 function secNums() {
@@ -285,9 +243,15 @@ function report() {
   });
   var f = find.trim().toLowerCase();
   order.forEach(function (k) {
-    var p = map[k], pre = p.pre[p.pre.length - 1] || null, post = p.post[p.post.length - 1] || null, row = post || pre;
+    var p = map[k];
+    function best(list) {   // highest score, the later round on a tie; n = which round it was
+      var b = null, n = 0;
+      list.forEach(function (r, i) { if (better(r, b)) { b = r; n = i + 1; } });
+      return { r: b, n: n };
+    }
+    var a = best(p.pre), b = best(p.post), row = b.r || a.r;
     if (f && (k + ' ' + row[C.name]).toLowerCase().indexOf(f) < 0) return;
-    out.push({ emp: k, row: row, n: (p.pre.length || '–') + ' / ' + (p.post.length || '–'), pre: pre, post: post });
+    out.push({ emp: k, row: row, n: (a.n || '–') + ' / ' + (b.n || '–'), pre: a.r, post: b.r });
   });
   return out;
 }

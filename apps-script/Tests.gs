@@ -4,7 +4,7 @@
 // answers are stored in the "Tests" sheet. Pre and post are matched by employee ID.
 // The pre-test has 15 questions (1 point each) and the post-test has its own 30 (0.5 point each): both are out of 15.
 // The post-test is passed at 80% (12 points); the pre-test has no pass mark, it shows the understanding score in %.
-// Each employee ID can take each test TEST_MAX times (a web app cannot see the visitor's IP address, so the limit is per employee ID); the latest attempt is the one that counts.
+// Each employee ID can take each test TEST_MAX times (a web app cannot see the visitor's IP address, so the limit is per employee ID); the results table shows each person's best attempt.
 //
 // Code.gs needs one line, as the first line inside doGet(e):
 //   var tp = e && e.parameter && e.parameter.page; if (tp === 'pre' || tp === 'post' || tp === 'test') return testPage_(e, tp);
@@ -142,6 +142,13 @@ var TEST_TXT = {
     bye: 'บันทึกคะแนนเรียบร้อยแล้ว', byeSub: 'ปิดหน้านี้ได้เลย ขอบคุณที่ทำแบบทดสอบ 🙏',
     gain: 'พัฒนาขึ้น {n} คะแนน 🎉', same: 'คะแนนเท่ากับก่อนเรียน', drop: 'คะแนนลดลง {n} คะแนน',
     noPre: 'ไม่พบคะแนนก่อนเรียนของรหัสพนักงานนี้',
+    who: 'ยืนยันตัวตนผู้ทำแบบทดสอบ', findPh: 'พิมพ์รหัสพนักงาน หรือ ชื่อ', find: 'ค้นหา', finding: 'กำลังค้นหา…',
+    findHint: 'พิมพ์แค่รหัสพนักงาน หรือแค่ชื่อ ระบบจะดึงข้อมูลจากแบบทดสอบก่อนเรียนมาให้อัตโนมัติ',
+    pickOne: 'พบหลายรายชื่อ กรุณาเลือกชื่อของคุณ', notFound: 'ไม่พบข้อมูลแบบทดสอบก่อนเรียนของ "{q}"',
+    needPre: 'ต้องทำแบบทดสอบก่อนเรียนก่อน จึงจะทำแบบทดสอบหลังเรียนได้ (ข้อมูลผู้ทำแบบทดสอบต้องเชื่อมกัน)',
+    goPre: 'ไปทำแบบทดสอบก่อนเรียน', notMe: 'ไม่ใช่ฉัน', start: 'เริ่มทำแบบทดสอบ', yourPre: 'คะแนนแบบทดสอบก่อนเรียนของคุณ',
+    lvl: ['ต่ำ', 'กลาง', 'เก่งมาก'], lvlL: 'ระดับ',
+    cheer: 'สู้ๆ ในการทำแบบทดสอบหลังเรียน! ต้องได้คะแนน {n} คะแนนขึ้นไป (จาก {t} คะแนน) จึงจะผ่าน 💪',
     dashTitle: 'ผลแบบทดสอบก่อน–หลังเรียน', people: 'คน', avg: 'คะแนนเฉลี่ย', both: 'ทำครบทั้งสองครั้ง',
     change: 'เปลี่ยนแปลง', bySec: 'ตอบถูกรายหมวด', byDept: 'สรุปตาม Workshop', byQ: 'ตอบถูกรายข้อ', list: 'ผลรายบุคคล',
     search: 'ค้นหารหัสพนักงาน / ชื่อ', none: 'ยังไม่มีข้อมูล', allDept: 'ทุก Workshop', q: 'คำถาม', date: 'วันที่',
@@ -160,6 +167,13 @@ var TEST_TXT = {
     bye: '成绩已记录', byeSub: '可以关闭此页面，感谢您的参与 🙏',
     gain: '提高了 {n} 分 🎉', same: '与课前成绩相同', drop: '下降了 {n} 分',
     noPre: '未找到该工号的课前成绩',
+    who: '确认答题人身份', findPh: '输入工号或姓名', find: '查找', finding: '查找中…',
+    findHint: '只需输入工号或姓名，系统会自动带出课前测试时填写的信息',
+    pickOne: '找到多个姓名，请选择您的姓名', notFound: '未找到 "{q}" 的课前测试记录',
+    needPre: '必须先完成课前测试，才能参加课后测试（答题人信息需要对应）',
+    goPre: '去做课前测试', notMe: '不是我', start: '开始答题', yourPre: '您的课前测试得分',
+    lvl: ['低', '中', '优秀'], lvlL: '水平',
+    cheer: '课后测试加油！需要获得 {n} 分及以上（满分 {t} 分）才算通过 💪',
     dashTitle: '课前–课后测试结果', people: '人', avg: '平均分', both: '两次都完成',
     change: '变化', bySec: '各部分正确率', byDept: '按车间汇总', byQ: '各题正确率', list: '个人成绩',
     search: '搜索工号 / 姓名', none: '暂无数据', allDept: '全部车间', q: '题目', date: '日期',
@@ -274,7 +288,9 @@ function testConfig_(mode) {
     function side(a) { return { q: a[0], o: perm.map(function (p) { return a[p]; }) }; }
     return { k: q.k, s: q.s, th: side(q.th), cn: side(q.cn) };
   });
-  return { mode: mode, txt: testTxt_(), sec: bank.sec, qs: qs, max: TEST_MAX[mode === 'post' ? 'post' : 'pre'] };
+  var type = mode === 'post' ? 'post' : 'pre';
+  return { mode: mode, txt: testTxt_(), sec: bank.sec, qs: qs, max: TEST_MAX[type],
+    total: qs.length * TEST_POINTS[type], passAt: TEST_PASS[type] * qs.length * TEST_POINTS[type] };
 }
 
 function testEmp_(v) { return String(v == null ? '' : v).replace(/^'/, '').replace(/\s/g, '').toUpperCase(); }
@@ -294,14 +310,18 @@ function submitTest(r) {
       if (ok) score += pts; else wrong.push({ n: i + 1, q: a[0], a: a[1] });
       detail += ok ? '1' : '0';
     });
-    var sh = testSheet_(ss), pre = null, used = 0;
+    var sh = testSheet_(ss), pre = null, preRow = null, used = 0;
     if (sh.getLastRow() > 1) {
       var v = sh.getRange(2, 1, sh.getLastRow() - 1, TEST_HEAD.length).getValues();
       for (var i = 0; i < v.length; i++) {
         if (testEmp_(v[i][3]) !== emp) continue;
         if (v[i][1] === type) used++;
-        if (v[i][1] === 'pre') pre = { score: +v[i][8], total: +v[i][9] };   // latest pre-test of this employee
+        if (v[i][1] === 'pre') { preRow = v[i]; pre = { score: +v[i][8], total: +v[i][9] }; }   // latest pre-test of this employee
       }
+    }
+    if (type === 'post') {   // the post-test belongs to a person who took the pre-test: their details come from it
+      if (!preRow) return { noPre: true };
+      r = { name: preRow[4], dept: preRow[5], deptOther: preRow[6], team: preRow[7], pos: preRow[12], sec: r.sec };
     }
     var max = TEST_MAX[type];
     if (max && used >= max) return { limit: true, used: used, max: max };
@@ -313,6 +333,38 @@ function submitTest(r) {
     return { type: type, score: score, total: qs.length * pts, detail: detail, passAt: passAt, wrong: type === 'post' ? wrong : [],
       pre: type === 'post' ? pre : null, used: used + 1, max: max };
   } finally { lock.releaseLock(); }
+}
+
+// Post-test sign-in: find people who took the pre-test by their employee ID (exact) or by part of their name.
+// Each match carries the details of their latest pre-test, that score, and how many post-tests they have used.
+function testFind(q) {
+  var raw = String(q == null ? '' : q).trim(), id = testEmp_(raw), nm = raw.replace(/\s/g, '').toLowerCase();
+  var out = { q: raw, list: [], max: TEST_MAX.post, total: 0, passAt: 0 };
+  if (nm.length < 2) return out;
+  var sh = testSheet_(), people = {}, order = [];
+  if (sh.getLastRow() > 1) {
+    sh.getRange(2, 1, sh.getLastRow() - 1, TEST_HEAD.length).getValues().forEach(function (v) {
+      var e = testEmp_(v[3]);
+      if (!e) return;
+      var p = people[e];
+      if (!p) { p = people[e] = { emp: e, post: 0, pre: false }; order.push(e); }
+      if (v[1] === 'post') p.post++;
+      else if (v[1] === 'pre') {
+        p.pre = true; p.name = String(v[4]); p.dept = +v[5] || ''; p.deptOther = String(v[6]); p.team = String(v[7]);
+        p.score = +v[8]; p.total = +v[9]; p.pos = +v[12] || 0;
+      }
+    });
+  }
+  if (people[id] && people[id].pre) out.list = [people[id]];
+  else {
+    for (var i = order.length - 1; i >= 0 && out.list.length < 10; i--) {   // newest first
+      var p = people[order[i]];
+      if (p.pre && p.name.replace(/\s/g, '').toLowerCase().indexOf(nm) >= 0) out.list.push(p);
+    }
+  }
+  var n = testBank_(null, 'post').qs.length;
+  out.total = n * TEST_POINTS.post; out.passAt = TEST_PASS.post * n * TEST_POINTS.post;
+  return out;
 }
 
 // How many times this employee ID has already taken the pre-test or the post-test.

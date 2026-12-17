@@ -58,6 +58,23 @@
   .lang small { display:block; font-size:14px; color:var(--mute); font-weight:400; }
   .lang:hover { border-color:var(--navy); }
   .msg { color:var(--bad); font-size:14px; margin:0 0 10px; display:none; }
+  /* post-test sign-in */
+  .findrow { display:flex; gap:8px; }
+  .findrow .btn { flex:0 0 auto; padding:12px 18px; font-size:16px; }
+  .picks { display:grid; gap:8px; margin-top:10px; }
+  .pick { display:block; width:100%; text-align:left; border:2px solid var(--line); border-radius:12px; background:#fff; padding:10px 14px;
+          font-size:16px; font-family:inherit; cursor:pointer; color:var(--ink); }
+  .pick:hover { border-color:var(--navy); }
+  .pick small { display:block; color:var(--mute); font-size:13px; }
+  .me { background:#fff; border:2px solid var(--navy); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .me .nm { font-size:22px; font-weight:800; color:var(--navy); }
+  .me .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin-top:8px; font-size:15px; }
+  .me .kv span { color:var(--mute); }
+  .prebox { text-align:center; background:var(--bg); border-radius:16px; padding:14px; margin-bottom:10px; }
+  .prebox b { display:block; font-size:34px; color:var(--navy); line-height:1.15; }
+  .prebox .delta { margin:6px 0 0; }
+  .meline { background:var(--bg); border-radius:12px; padding:10px 14px; font-size:15px; color:var(--navy); margin-bottom:10px; }
+  .gopre { display:block; text-align:center; text-decoration:none; margin-top:10px; }
   .home, .sum { text-align:center; }
   .mascot { width:110px; display:block; margin:0 auto 6px; }
   .ring { width:150px; height:150px; border-radius:50%; margin:10px auto 8px; display:flex; align-items:center; justify-content:center; }
@@ -92,7 +109,12 @@ var POST = D.mode === 'post';
 var MASCOT = 'data:image/webp;base64,' + D.mascot;
 document.getElementById('hl').src = 'data:image/webp;base64,' + D.helmet;
 var lang = '', L, step = 0, t0 = Date.now(), res = null, full = '';   // full: employee ID that has used all its attempts
-var a = { emp: '', name: '', pos: null, dept: null, deptOther: '', team: '', ans: {} };   // dept: workshop code (9 = other); ans: question key -> position of the chosen option
+var a = { emp: '', name: '', pos: null, dept: null, deptOther: '', team: '', ans: {} };
+// post-test: the person is found from their pre-test record (step 4) and the test uses those details
+var who = null, found = null, findQ = '', finding = false, seq = 0, timer = 0;
+var ME = 'cpsTestMe';   // employee ID this device last used for a test
+function meGet() { try { return localStorage.getItem(ME) || ''; } catch (e) { return ''; } }
+function meSet(v) { try { if (v) localStorage.setItem(ME, v); else localStorage.removeItem(ME); } catch (e) {} }   // dept: workshop code (9 = other); ans: question key -> position of the chosen option
 var app = document.getElementById('app');
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -112,6 +134,7 @@ function render() {
     return;
   }
   if (step === 2) { app.innerHTML = summary(); return; }
+  if (step === 4) { app.innerHTML = whoView(); var fi = document.getElementById('findq'); if (fi && !who) fi.focus(); return; }
   if (step === 3) {
     app.innerHTML = '<div class="sum"><img class="mascot" src="' + MASCOT + '" alt=""><h2>✅ ' + esc(L.bye) + '</h2><div class="sub">' + esc(L.byeSub) + '</div></div>';
     return;
@@ -119,6 +142,8 @@ function render() {
   var done = D.qs.filter(function (q) { return a.ans[q.k] != null; }).length;
   var h = '<div class="prog"><i id="bar" style="width:' + Math.round(done * 100 / Math.max(1, D.qs.length)) + '%"></i></div>' +
     '<h2>' + esc(title(lang)) + '</h2><div class="sub">' + esc(fill(L[POST ? 'postIntro' : 'preIntro'], { n: D.qs.length })) + '</div>';
+  if (POST) h += '<div class="meline">👤 <b>' + esc(who.name) + '</b> · ' + esc(who.emp) + ' · ' + esc(deptName(who)) + '</div>';
+  else {
   h += '<h3>' + esc(L.info) + '</h3>';
   h += qwrap('emp', L.emp, '', '<input type="text" id="emp" inputmode="text" autocomplete="off" placeholder="' + esc(L.empPh) + '" value="' + esc(a.emp) + '">' +
     (full && full === a.emp.replace(/\s/g, '').toUpperCase() ? '<div class="lim">' + esc(fill(L.limit, { m: D.max })) + '</div>' : ''));
@@ -131,6 +156,7 @@ function render() {
   h += qwrap('dept', L.dept, '', chips('dept', L.depts) +
     (a.dept === 9 ? '<input type="text" id="deptOther" style="margin-top:8px" placeholder="' + esc(L.deptPh) + '" value="' + esc(a.deptOther) + '">' : ''));
   h += qwrap('team', L.team, L.opt, '<input type="text" id="team" placeholder="' + esc(L.teamPh) + '" value="' + esc(a.team) + '">');
+  }
   var cur = null;
   D.qs.forEach(function (q, i) {
     if (q.s !== cur) {
@@ -146,6 +172,58 @@ function render() {
   });
   h += '<div class="msg" id="msg"></div><div class="nav"><button class="btn p" data-send="1">' + esc(L.send) + '</button></div>';
   app.innerHTML = h;
+}
+
+function deptName(p) {
+  if (+p.dept === 9) return p.deptOther || '';
+  var d = L.depts.filter(function (x) { return x.c === +p.dept; })[0];
+  return d ? d.n : '';
+}
+function mask(e) { e = String(e); return e.length > 6 ? e.slice(0, 3) + '•••' + e.slice(-3) : e.length > 3 ? '•••' + e.slice(-3) : e; }
+function whoView() {
+  var h = '<h2>' + esc(title(lang)) + '</h2><div class="sub">' + esc(fill(L.postIntro, { n: D.qs.length })) + '</div><h3>' + esc(L.who) + '</h3>';
+  if (who) {
+    var p = who.total ? Math.round(who.score * 100 / who.total) : 0, lv = p <= 50 ? 0 : p <= 80 ? 1 : 2;
+    var kv = [[L.emp, who.emp], [L.pos, L.posO[who.pos - 1] || '–'], ['Workshop', deptName(who) || '–']];
+    if (who.team) kv.push([L.team, who.team]);
+    h += '<div class="me"><div class="nm">👤 ' + esc(who.name) + '</div><div class="kv">' + kv.map(function (x) { return '<span>' + esc(x[0]) + '</span><div>' + esc(x[1]) + '</div>'; }).join('') + '</div></div>' +
+      '<div class="prebox"><div class="sub" style="margin:0">' + esc(L.yourPre) + '</div><b>' + who.score + ' / ' + who.total + '</b>' +
+      '<div class="tries" style="margin:0">' + p + '%</div><span class="delta ' + ['r', 'a', 'g'][lv] + '">' + esc(L.lvlL + ': ' + L.lvl[lv]) + '</span></div>';
+    var full = D.max && who.post >= D.max;
+    h += full ? '<div class="note lim">' + esc(fill(L.limit, { m: D.max })) + '</div>'
+              : '<div class="note">' + esc(fill(L.cheer, { n: D.passAt, t: D.total })) + '</div>' +
+                (who.post ? '<div class="tries" style="margin:-6px 0 10px;text-align:center">' + esc(fill(L.tries, { n: who.post, m: D.max })) + '</div>' : '');
+    return h + '<div class="nav"><button class="btn s" data-notme="1">' + esc(L.notMe) + '</button>' +
+      (full ? '' : '<button class="btn p" data-start="1">▶ ' + esc(L.start) + '</button>') + '</div>';
+  }
+  return h + '<div class="findrow"><input type="text" id="findq" autocomplete="off" placeholder="' + esc(L.findPh) + '" value="' + esc(findQ) + '">' +
+    '<button class="btn p" data-find="1">' + esc(L.find) + '</button></div><div class="sub" style="margin-top:6px">' + esc(L.findHint) + '</div>' +
+    '<div id="fres">' + findRes() + '</div>';
+}
+function findRes() {
+  if (finding) return '<div class="sub">' + esc(L.finding) + '</div>';
+  if (!found) return '';
+  if (!found.list.length) return '<div class="note">' + esc(fill(L.notFound, { q: found.q })) + '<br><b>' + esc(L.needPre) + '</b></div>' +
+    '<a class="btn s gopre" target="_top" href="' + esc(D.url + '?page=pre') + '">' + esc(L.goPre) + '</a>';
+  return '<div class="sub" style="margin-top:10px">' + esc(L.pickOne) + '</div><div class="picks">' + found.list.map(function (p, i) {
+    return '<button class="pick" data-pick="' + i + '"><b>' + esc(p.name) + '</b><small>' + esc(mask(p.emp) + ' · ' + (deptName(p) || '–') + ' · ' + (L.posO[p.pos - 1] || '')) + '</small></button>'; }).join('') + '</div>';
+}
+function lookup(q, auto) {
+  q = String(q || '').trim();
+  if (q.replace(/\s/g, '').length < 2) { found = null; finding = false; showRes(); return; }
+  var my = ++seq; finding = true; showRes();
+  google.script.run.withSuccessHandler(function (r) {
+    if (my !== seq || step !== 4) return;
+    finding = false;
+    if (auto && (!r || r.list.length !== 1)) { found = null; meSet(''); render(); return; }   // remembered ID no longer has a pre-test
+    found = r;
+    if (r.list.length === 1) choose(r.list[0]); else showRes();
+  }).withFailureHandler(function () { if (my === seq) { finding = false; found = null; showRes(); } }).testFind(q);
+}
+function showRes() { var el = document.getElementById('fres'); if (el) el.innerHTML = findRes(); else render(); }
+function choose(p) {
+  who = p; a.emp = p.emp; a.name = p.name; a.pos = (p.pos || 1) - 1; a.dept = p.dept; a.deptOther = p.deptOther; a.team = p.team;
+  render(); window.scrollTo(0, 0);
 }
 
 function summary() {
@@ -181,6 +259,7 @@ function keepText() {
 }
 function missing() {
   var m = [];
+  if (POST) { D.qs.forEach(function (q) { if (a.ans[q.k] == null) m.push(q.k); }); return m; }
   if (!a.emp || full === a.emp.replace(/\s/g, '').toUpperCase()) m.push('emp');
   if (!a.name) m.push('name');
   if (a.pos === null) m.push('pos');
@@ -188,8 +267,17 @@ function missing() {
   D.qs.forEach(function (q) { if (a.ans[q.k] == null) m.push(q.k); });
   return m;
 }
+function testId(v) { return String(v || '').replace(/^'/, '').replace(/\s/g, '').toUpperCase(); }
 function redraw() { var y = window.scrollY; render(); window.scrollTo(0, y); }
 
+app.addEventListener('input', function (e) {
+  if (e.target.id !== 'findq') return;
+  findQ = e.target.value; clearTimeout(timer);
+  timer = setTimeout(function () { lookup(findQ); }, 500);
+});
+app.addEventListener('keydown', function (e) {
+  if (e.target.id === 'findq' && e.key === 'Enter') { clearTimeout(timer); lookup(e.target.value); }
+});
 app.addEventListener('change', function (e) {
   if (e.target.id === 'emp' && e.target.value.trim()) {   // tell the person early if this ID has no attempts left
     google.script.run.withSuccessHandler(function (r) {
@@ -203,7 +291,17 @@ app.addEventListener('click', function (e) {
   var b = e.target.closest('button');
   if (!b) return;
   var d = b.dataset;
-  if (d.lang) { lang = d.lang; L = D.txt[lang]; step = 1; t0 = Date.now(); render(); window.scrollTo(0, 0); return; }
+  if (d.lang) {
+    lang = d.lang; L = D.txt[lang]; t0 = Date.now();
+    if (!POST) { step = 1; render(); window.scrollTo(0, 0); return; }
+    step = 4; render(); window.scrollTo(0, 0);
+    if (!who && meGet()) lookup(meGet(), true);   // this device took a test before: bring that person up straight away
+    return;
+  }
+  if (d.find) { clearTimeout(timer); findQ = document.getElementById('findq').value; lookup(findQ); return; }
+  if (d.pick) { choose(found.list[+d.pick]); return; }
+  if (d.notme) { who = null; found = null; findQ = ''; meSet(''); render(); return; }
+  if (d.start) { a.ans = {}; step = 1; t0 = Date.now(); render(); window.scrollTo(0, 0); return; }
   if (d.retry) { a.ans = {}; res = null; step = 1; t0 = Date.now(); render(); window.scrollTo(0, 0); return; }
   if (d.close) { step = 3; render(); window.scrollTo(0, 0); try { window.top.close(); } catch (err) {} try { window.close(); } catch (err) {} return; }
   keepText();
@@ -223,8 +321,11 @@ app.addEventListener('click', function (e) {
     D.qs.forEach(function (q) { ans[q.k] = q[lang].o[a.ans[q.k]]; });
     google.script.run
       .withSuccessHandler(function (r) {
+        if (r && r.noPre) { who = null; found = { q: a.emp, list: [] }; step = 4; render(); window.scrollTo(0, 0); return; }
+        if (r && r.limit && POST) { who.post = r.used; step = 4; render(); window.scrollTo(0, 0); return; }
         if (r && r.limit) { full = a.emp.replace(/\s/g, '').toUpperCase(); render(); document.getElementById('q-emp').classList.add('err'); document.getElementById('q-emp').scrollIntoView({ block: 'center' }); return; }
-        res = r; step = 2; render(); window.scrollTo(0, 0);
+        res = r; step = 2; meSet(testId(a.emp)); if (POST && who) who.post = r.used;
+        render(); window.scrollTo(0, 0);
       })
       .withFailureHandler(function () { b.disabled = false; b.textContent = L.send; var msg = document.getElementById('msg'); msg.textContent = L.err; msg.style.display = 'block'; })
       .submitTest({ type: D.mode, lang: lang, emp: a.emp, name: a.name, pos: a.pos + 1, dept: a.dept, deptOther: a.deptOther, team: a.team,
