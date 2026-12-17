@@ -27,7 +27,7 @@ To install in the Apps Script project of CPS Survey:
    `var tp = e && e.parameter && e.parameter.page; if (tp === 'pre' || tp === 'post' || tp === 'test') return testPage_(e, tp);`
 4. Deploy → Manage deployments → edit the existing deployment → New version (the web app URL stays the same).
 
-The 15 questions are created in a `TestQuestions` sheet on first use and can be edited there
+The questions (15 pre-test, 30 post-test) are created in the `TestQuestions` and `TestQuestionsPost` sheets on first use and can be edited there
 (`question | correct answer | wrong | wrong | wrong`). The post-test uses its own set from a `TestQuestionsPost` sheet
 (same layout); while that sheet has no questions it uses the pre-test set. Answers go to the `Tests` sheet; pre and post are matched by employee ID.
 
