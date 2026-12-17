@@ -132,7 +132,7 @@ var TEST_TXT = {
   th: {
     preTitle: 'แบบทดสอบก่อนเรียน CPS', postTitle: 'แบบทดสอบหลังเรียน CPS',
     preIntro: 'ทำก่อนเริ่มอบรม เพื่อวัดความรู้พื้นฐาน · {n} ข้อ', postIntro: 'ทำหลังจบการอบรม เพื่อวัดความรู้ที่เพิ่มขึ้น · {n} ข้อ',
-    info: 'ข้อมูลผู้ทำแบบทดสอบ', emp: 'รหัสพนักงาน', empPh: 'เช่น 12345', name: 'ชื่อ-นามสกุล', sec: 'หมวด',
+    info: 'ข้อมูลผู้ทำแบบทดสอบ', pos: 'ตำแหน่งงาน', emp: 'รหัสพนักงาน', empPh: 'เช่น 12345', name: 'ชื่อ-นามสกุล', sec: 'หมวด',
     pre: 'ก่อนเรียน', post: 'หลังเรียน', score: 'คะแนนของคุณ',
     preDone: 'บันทึกคะแนนก่อนเรียนแล้ว',
     pass: 'ผ่าน', fail: 'ไม่ผ่าน', passAt: 'เกณฑ์ผ่าน {n} คะแนนขึ้นไป', und: 'เกณฑ์คะแนนความเข้าใจ',
@@ -150,7 +150,7 @@ var TEST_TXT = {
   cn: {
     preTitle: 'CPS 课前测试', postTitle: 'CPS 课后测试',
     preIntro: '培训开始前填写，了解基础知识 · 共 {n} 题', postIntro: '培训结束后填写，了解学习效果 · 共 {n} 题',
-    info: '答题人信息', emp: '工号', empPh: '例如：12345', name: '姓名', sec: '第',
+    info: '答题人信息', pos: '职位', emp: '工号', empPh: '例如：12345', name: '姓名', sec: '第',
     pre: '课前', post: '课后', score: '您的得分',
     preDone: '课前成绩已记录',
     pass: '通过', fail: '未通过', passAt: '及格线 {n} 分及以上', und: '理解度得分',
@@ -174,8 +174,12 @@ var TEST_DEPT = [1, 2, 3, 4, 5, 6, 7,
   [15, 'MBO', 'MBO'], [16, 'MFG Eng.', 'MFG Eng. 制造工程'], [17, 'PTD', 'PTD'], [18, 'PE', 'PE'],
   8, 9];
 
+// Job levels of the tests, in the order shown. The "Tests" sheet stores the position in this list (1 = TM, 2 = TL, ...),
+// so only add new levels at the end.
+var TEST_LEVEL = ['TM', 'TL', 'SL', 'GL', 'MultiSkill', 'SPV', 'ENG', 'Sr.ENG', 'MRG', 'DGM', 'GM'];
+
 // wording reused from the "Questions" sheet of the survey
-var TEST_REUSE = ['pos', 'posO', 'dept', 'pick', 'deptPh', 'team', 'teamPh', 'opt', 'need', 'send', 'sending', 'err',
+var TEST_REUSE = ['dept', 'pick', 'deptPh', 'team', 'teamPh', 'opt', 'need', 'send', 'sending', 'err',
   'quizHint', 'quizGot', 'quizFix', 'quizAll'];
 
 function testPage_(e, page) {
@@ -252,6 +256,7 @@ function testTxt_() {
     out[l] = {};
     Object.keys(TEST_TXT[l]).forEach(function (k) { out[l][k] = TEST_TXT[l][k]; });
     TEST_REUSE.forEach(function (k) { out[l][k] = cfg[l][k]; });
+    out[l].posO = TEST_LEVEL;
     out[l].depts = TEST_DEPT.map(function (d) {
       return typeof d === 'number' ? { c: d, n: cfg[l].deptO[d - 1] } : { c: d[0], n: d[l === 'cn' ? 2 : 1] };
     });

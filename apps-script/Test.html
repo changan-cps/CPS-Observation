@@ -28,11 +28,13 @@
   .opt { border:2px solid var(--line); background:#fff; border-radius:12px; padding:12px 12px; font-size:16px; text-align:left;
          cursor:pointer; font-family:inherit; color:var(--ink); display:flex; align-items:center; gap:8px; min-height:50px; line-height:1.4; }
   .opt:before { content:''; width:18px; height:18px; flex:none; border-radius:50%; border:2px solid #CBD5E1; }
+  .chips { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .opt.chip { justify-content:center; text-align:center; padding:10px 6px; min-height:46px; font-size:15px; }
+  .opt.chip:before { display:none; }
   .opt.on { border-color:var(--navy); background:var(--navy); color:#fff; }
   .opt.on:before { border-color:#fff; background:#fff; box-shadow:inset 0 0 0 4px var(--navy); }
   input[type=text] { width:100%; border:2px solid var(--line); border-radius:12px; padding:12px; font-size:16px; font-family:inherit; }
-  input:focus, .sel:focus { outline:none; border-color:var(--blue); }
-  .sel { width:100%; border:2px solid var(--line); border-radius:12px; padding:14px 12px; font-size:17px; font-family:inherit; background:#fff; color:var(--ink); }
+  input:focus { outline:none; border-color:var(--blue); }
   .nav { display:flex; gap:10px; margin-top:8px; }
   .btn { flex:1; border:none; border-radius:14px; padding:16px; font-size:18px; font-weight:700; cursor:pointer; font-family:inherit; text-align:center; }
   .btn.p { background:var(--navy); color:#fff; }
@@ -112,11 +114,13 @@ function render() {
   h += qwrap('emp', L.emp, '', '<input type="text" id="emp" inputmode="text" autocomplete="off" placeholder="' + esc(L.empPh) + '" value="' + esc(a.emp) + '">' +
     (full && full === a.emp.replace(/\s/g, '').toUpperCase() ? '<div class="lim">' + esc(fill(L.limit, { m: D.max })) + '</div>' : ''));
   h += qwrap('name', L.name, '', '<input type="text" id="name" autocomplete="name" value="' + esc(a.name) + '">');
-  h += qwrap('dept', L.dept, '', '<select id="dept" class="sel"><option value="">' + esc(L.pick) + '</option>' + L.depts.map(function (d) {
-    return '<option value="' + d.c + '"' + (a.dept === d.c ? ' selected' : '') + '>' + esc(d.n) + '</option>'; }).join('') + '</select>' +
+  function chips(f, list) {   // choices as buttons; list items are { c: stored code, n: text }
+    return '<div class="chips">' + list.map(function (o) {
+      return '<button class="opt chip' + (a[f] === o.c ? ' on' : '') + '" data-f="' + f + '" data-i="' + o.c + '">' + esc(o.n) + '</button>'; }).join('') + '</div>';
+  }
+  h += qwrap('pos', L.pos, '', chips('pos', L.posO.map(function (n, i) { return { c: i, n: n }; })));
+  h += qwrap('dept', L.dept, '', chips('dept', L.depts) +
     (a.dept === 9 ? '<input type="text" id="deptOther" style="margin-top:8px" placeholder="' + esc(L.deptPh) + '" value="' + esc(a.deptOther) + '">' : ''));
-  h += qwrap('pos', L.pos, '', '<select id="pos" class="sel"><option value="">—</option>' + L.posO.map(function (o, i) {
-    return '<option value="' + i + '"' + (a.pos === i ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>');
   h += qwrap('team', L.team, L.opt, '<input type="text" id="team" placeholder="' + esc(L.teamPh) + '" value="' + esc(a.team) + '">');
   var cur = null;
   D.qs.forEach(function (q, i) {
@@ -178,8 +182,6 @@ function missing() {
 function redraw() { var y = window.scrollY; render(); window.scrollTo(0, y); }
 
 app.addEventListener('change', function (e) {
-  if (e.target.id === 'pos') { a.pos = e.target.value === '' ? null : +e.target.value; }
-  if (e.target.id === 'dept') { keepText(); a.dept = e.target.value === '' ? null : +e.target.value; redraw(); }
   if (e.target.id === 'emp' && e.target.value.trim()) {   // tell the person early if this ID has no attempts left
     google.script.run.withSuccessHandler(function (r) {
       if (!r || step !== 1) return;
@@ -196,6 +198,7 @@ app.addEventListener('click', function (e) {
   if (d.retry) { a.ans = {}; res = null; step = 1; t0 = Date.now(); render(); window.scrollTo(0, 0); return; }
   if (d.close) { step = 3; render(); window.scrollTo(0, 0); try { window.top.close(); } catch (err) {} try { window.close(); } catch (err) {} return; }
   keepText();
+  if (d.f) { a[d.f] = +d.i; redraw(); return; }
   if (d.q) { a.ans[d.q] = +d.i; redraw(); return; }
   if (d.send) {
     var m = missing();
