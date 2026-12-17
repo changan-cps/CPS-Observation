@@ -34,3 +34,5 @@ Links from the existing pages (edits made directly in the Apps Script project):
 
 - `Survey.html`, home screen: after the "view data" link, links to `?page=pre` and `?page=post`.
 - `Dashboard.html`, top bar: links to `?page=pre`, `?page=post` and `?page=test`.
+
+QR codes for the two test links are in `qr/`.

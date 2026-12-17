@@ -36,6 +36,9 @@
   .nav { display:flex; gap:10px; margin-top:8px; }
   .btn { flex:1; border:none; border-radius:14px; padding:16px; font-size:18px; font-weight:700; cursor:pointer; font-family:inherit; text-align:center; }
   .btn.p { background:var(--navy); color:#fff; }
+  .btn.s { background:#E0E7FF; color:var(--navy); }
+  .tries { color:var(--mute); font-size:14px; margin:10px 0 0; }
+  .lim { color:var(--bad); font-size:14px; margin-top:8px; font-weight:600; }
   .btn:disabled { opacity:.6; }
   .langs { display:grid; gap:12px; margin-top:8px; }
   .lang { display:flex; align-items:center; gap:14px; padding:18px; border-radius:16px; border:2px solid var(--line); background:#fff; cursor:pointer;
@@ -77,7 +80,7 @@ var D = <?!= data ?>;
 var POST = D.mode === 'post';
 var MASCOT = 'data:image/webp;base64,' + D.mascot;
 document.getElementById('hl').src = 'data:image/webp;base64,' + D.helmet;
-var lang = '', L, step = 0, t0 = Date.now(), res = null;
+var lang = '', L, step = 0, t0 = Date.now(), res = null, full = '';   // full: employee ID that has used all its attempts
 var a = { emp: '', name: '', dept: null, deptOther: '', team: '', ans: {} };   // ans: question key -> position of the chosen option
 var app = document.getElementById('app');
 
@@ -98,11 +101,16 @@ function render() {
     return;
   }
   if (step === 2) { app.innerHTML = summary(); return; }
+  if (step === 3) {
+    app.innerHTML = '<div class="sum"><img class="mascot" src="' + MASCOT + '" alt=""><h2>✅ ' + esc(L.bye) + '</h2><div class="sub">' + esc(L.byeSub) + '</div></div>';
+    return;
+  }
   var done = D.qs.filter(function (q) { return a.ans[q.k] != null; }).length;
   var h = '<div class="prog"><i id="bar" style="width:' + Math.round(done * 100 / Math.max(1, D.qs.length)) + '%"></i></div>' +
     '<h2>' + esc(title(lang)) + '</h2><div class="sub">' + esc(fill(L[POST ? 'postIntro' : 'preIntro'], { n: D.qs.length })) + '</div>';
   h += '<h3>' + esc(L.info) + '</h3>';
-  h += qwrap('emp', L.emp, '', '<input type="text" id="emp" inputmode="text" autocomplete="off" placeholder="' + esc(L.empPh) + '" value="' + esc(a.emp) + '">');
+  h += qwrap('emp', L.emp, '', '<input type="text" id="emp" inputmode="text" autocomplete="off" placeholder="' + esc(L.empPh) + '" value="' + esc(a.emp) + '">' +
+    (full && full === a.emp.replace(/\s/g, '').toUpperCase() ? '<div class="lim">' + esc(fill(L.limit, { m: D.max })) + '</div>' : ''));
   h += qwrap('name', L.name, '', '<input type="text" id="name" autocomplete="name" value="' + esc(a.name) + '">');
   h += qwrap('dept', L.dept, '', '<select id="dept" class="sel"><option value="">' + esc(L.pick) + '</option>' + L.deptO.map(function (o, i) {
     return '<option value="' + i + '"' + (a.dept === i ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>' +
@@ -130,11 +138,10 @@ function summary() {
   var col = p >= 80 ? '#16A34A' : p >= 50 ? '#F59E0B' : '#DC2626';
   var h = '<div class="sum"><img class="mascot" src="' + MASCOT + '" alt=""><div class="step">' + esc(title(lang)) + '</div><h2 style="margin-bottom:0">' + esc(L.score) + '</h2>' +
     '<div class="ring" style="background:conic-gradient(' + col + ' 0 ' + p + '%,#E5E7EB ' + p + '% 100%)"><div><b>' + res.score + '/' + res.total + '</b><span>' + p + '%</span></div></div>';
-  if (!POST) {
-    h += '<div class="note">' + esc(L.preDone) + '</div>' +
-      '<a class="btn p" style="display:block;text-decoration:none" target="_top" href="' + esc(D.url) + '?page=post">📝 ' + esc(L.goPost) + '</a>';
-    return h + '</div>';
-  }
+  var foot = '<div class="tries">' + esc(res.max ? fill(L.tries, { n: res.used, m: res.max }) : '') + '</div>' +
+    '<div class="nav">' + (!res.max || res.used < res.max ? '<button class="btn s" data-retry="1">🔁 ' + esc(L.retry) + '</button>' : '') +
+    '<button class="btn p" data-close="1">' + esc(L.close) + '</button></div></div>';
+  if (!POST) return h + '<div class="note">' + esc(L.preDone) + '</div>' + foot;
   if (res.pre) {
     var d = res.score - res.pre.score;
     h += '<div class="cmp"><div><span>' + esc(L.pre) + '</span><b>' + res.pre.score + '/' + res.pre.total + '</b></div><i>→</i>' +
@@ -147,7 +154,7 @@ function summary() {
   if (!res.wrong.length) h += '<div class="fix" style="text-align:center"><b>' + esc(L.quizAll) + '</b></div>';
   else h += '<div class="fix"><b>' + esc(L.quizFix) + '</b>' + res.wrong.map(function (w) {
     return '<div>' + w.n + '. ' + esc(w.q) + '<span>✅ ' + esc(w.a) + '</span></div>'; }).join('') + '</div>';
-  return h + '</div>';
+  return h + foot;
 }
 
 function keepText() {
@@ -155,7 +162,7 @@ function keepText() {
 }
 function missing() {
   var m = [];
-  if (!a.emp) m.push('emp');
+  if (!a.emp || full === a.emp.replace(/\s/g, '').toUpperCase()) m.push('emp');
   if (!a.name) m.push('name');
   if (a.dept === null || (a.dept === L.deptO.length - 1 && !a.deptOther)) m.push('dept');
   D.qs.forEach(function (q) { if (a.ans[q.k] == null) m.push(q.k); });
@@ -165,12 +172,21 @@ function redraw() { var y = window.scrollY; render(); window.scrollTo(0, y); }
 
 app.addEventListener('change', function (e) {
   if (e.target.id === 'dept') { keepText(); a.dept = e.target.value === '' ? null : +e.target.value; redraw(); }
+  if (e.target.id === 'emp' && e.target.value.trim()) {   // tell the person early if this ID has no attempts left
+    google.script.run.withSuccessHandler(function (r) {
+      if (!r || step !== 1) return;
+      var was = full; full = r.max && r.used >= r.max ? r.emp : (full === r.emp ? '' : full);
+      if (full !== was) { keepText(); redraw(); }
+    }).testUsed(e.target.value, D.mode);
+  }
 });
 app.addEventListener('click', function (e) {
   var b = e.target.closest('button');
   if (!b) return;
   var d = b.dataset;
   if (d.lang) { lang = d.lang; L = D.txt[lang]; step = 1; t0 = Date.now(); render(); window.scrollTo(0, 0); return; }
+  if (d.retry) { a.ans = {}; res = null; step = 1; t0 = Date.now(); render(); window.scrollTo(0, 0); return; }
+  if (d.close) { step = 3; render(); window.scrollTo(0, 0); try { window.top.close(); } catch (err) {} try { window.close(); } catch (err) {} return; }
   keepText();
   if (d.q) { a.ans[d.q] = +d.i; redraw(); return; }
   if (d.send) {
@@ -186,7 +202,10 @@ app.addEventListener('click', function (e) {
     var ans = {};
     D.qs.forEach(function (q) { ans[q.k] = q[lang].o[a.ans[q.k]]; });
     google.script.run
-      .withSuccessHandler(function (r) { res = r; step = 2; render(); window.scrollTo(0, 0); })
+      .withSuccessHandler(function (r) {
+        if (r && r.limit) { full = a.emp.replace(/\s/g, '').toUpperCase(); render(); document.getElementById('q-emp').classList.add('err'); document.getElementById('q-emp').scrollIntoView({ block: 'center' }); return; }
+        res = r; step = 2; render(); window.scrollTo(0, 0);
+      })
       .withFailureHandler(function () { b.disabled = false; b.textContent = L.send; var msg = document.getElementById('msg'); msg.textContent = L.err; msg.style.display = 'block'; })
       .submitTest({ type: D.mode, lang: lang, emp: a.emp, name: a.name, dept: a.dept + 1, deptOther: a.deptOther, team: a.team,
                     ans: ans, sec: Math.round((Date.now() - t0) / 1000) });

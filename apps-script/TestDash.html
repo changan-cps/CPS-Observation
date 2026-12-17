@@ -97,13 +97,13 @@ function load() {
     .getTestDash();
 }
 
-// one entry per employee: first pre-test and latest post-test
+// one entry per employee: latest pre-test and latest post-test (an employee can retake each test)
 function people(rows) {
   var map = {}, out = [];
   rows.forEach(function (r) {
     var k = String(r[C.emp]);
     if (!map[k]) { map[k] = { emp: k, pre: null, post: null }; out.push(map[k]); }
-    if (r[C.type] === 'pre') { if (!map[k].pre) map[k].pre = r; } else if (r[C.type] === 'post') map[k].post = r;
+    if (r[C.type] === 'pre') map[k].pre = r; else if (r[C.type] === 'post') map[k].post = r;
   });
   out.forEach(function (p) { p.row = p.post || p.pre; });
   return out;

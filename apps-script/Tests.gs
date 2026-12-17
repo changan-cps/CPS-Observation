@@ -2,10 +2,12 @@
 // Pre-test: <web app URL>?page=pre     Post-test: <web app URL>?page=post     Results: <web app URL>?page=test
 // Admin: edit the questions in the "TestQuestions" sheet; answers are stored in the "Tests" sheet.
 // Pre and post use the same questions and are matched by employee ID.
+// Each employee ID can take each test TEST_MAX times (a web app cannot see the visitor's IP address, so the limit is per employee ID); the latest attempt is the one that counts.
 //
 // Code.gs needs one line, as the first line inside doGet(e):
 //   var tp = e && e.parameter && e.parameter.page; if (tp === 'pre' || tp === 'post' || tp === 'test') return testPage_(e, tp);
 
+var TEST_MAX = { pre: 3, post: 3 };   // attempts per employee ID (0 = no limit)
 var TEST_HEAD = ['Timestamp', 'Type', 'Lang', 'EmpID', 'Name', 'Dept', 'DeptOther', 'Team', 'Score', 'Total', 'Detail', 'DurationSec'];
 
 // Sections: [ภาษาไทย, 中文]
@@ -57,7 +59,9 @@ var TEST_TXT = {
     info: 'ข้อมูลผู้ทำแบบทดสอบ', emp: 'รหัสพนักงาน', empPh: 'เช่น 12345', name: 'ชื่อ-นามสกุล', sec: 'หมวด',
     pre: 'ก่อนเรียน', post: 'หลังเรียน', score: 'คะแนนของคุณ',
     preDone: 'บันทึกคะแนนก่อนเรียนแล้ว เฉลยจะแสดงหลังทำแบบทดสอบหลังเรียน',
-    goPost: 'ทำแบบทดสอบหลังเรียน',
+    close: 'ปิด', retry: 'ทำแบบทดสอบอีกครั้ง', tries: 'ทำแล้ว {n}/{m} ครั้ง',
+    limit: 'รหัสพนักงานนี้ทำแบบทดสอบครบ {m} ครั้งแล้ว ไม่สามารถทำซ้ำได้',
+    bye: 'บันทึกคะแนนเรียบร้อยแล้ว', byeSub: 'ปิดหน้านี้ได้เลย ขอบคุณที่ทำแบบทดสอบ 🙏',
     gain: 'พัฒนาขึ้น {n} คะแนน 🎉', same: 'คะแนนเท่ากับก่อนเรียน', drop: 'คะแนนลดลง {n} คะแนน',
     noPre: 'ไม่พบคะแนนก่อนเรียนของรหัสพนักงานนี้',
     dashTitle: 'ผลแบบทดสอบก่อน–หลังเรียน', people: 'คน', avg: 'คะแนนเฉลี่ย', both: 'ทำครบทั้งสองครั้ง',
@@ -71,7 +75,9 @@ var TEST_TXT = {
     info: '答题人信息', emp: '工号', empPh: '例如：12345', name: '姓名', sec: '第',
     pre: '课前', post: '课后', score: '您的得分',
     preDone: '课前成绩已记录，答案将在完成课后测试后显示',
-    goPost: '进行课后测试',
+    close: '关闭', retry: '再测一次', tries: '已答 {n}/{m} 次',
+    limit: '该工号已完成 {m} 次测试，不能再次作答',
+    bye: '成绩已记录', byeSub: '可以关闭此页面，感谢您的参与 🙏',
     gain: '提高了 {n} 分 🎉', same: '与课前成绩相同', drop: '下降了 {n} 分',
     noPre: '未找到该工号的课前成绩',
     dashTitle: '课前–课后测试结果', people: '人', avg: '平均分', both: '两次都完成',
@@ -166,7 +172,7 @@ function testConfig_(mode) {
     function side(a) { return { q: a[0], o: perm.map(function (p) { return a[p]; }) }; }
     return { k: q.k, s: q.s, th: side(q.th), cn: side(q.cn) };
   });
-  return { mode: mode, txt: testTxt_(), sec: bank.sec, qs: qs };
+  return { mode: mode, txt: testTxt_(), sec: bank.sec, qs: qs, max: TEST_MAX[mode === 'post' ? 'post' : 'pre'] };
 }
 
 function testEmp_(v) { return String(v == null ? '' : v).replace(/^'/, '').replace(/\s/g, '').toUpperCase(); }
@@ -186,20 +192,35 @@ function submitTest(r) {
       if (ok) score++; else wrong.push({ n: i + 1, q: a[0], a: a[1] });
       detail += ok ? '1' : '0';
     });
-    var sh = testSheet_(ss), pre = null;
-    if (type === 'post' && sh.getLastRow() > 1) {
+    var sh = testSheet_(ss), pre = null, used = 0;
+    if (sh.getLastRow() > 1) {
       var v = sh.getRange(2, 1, sh.getLastRow() - 1, TEST_HEAD.length).getValues();
-      for (var i = 0; i < v.length; i++) {          // first pre-test of this employee
-        if (v[i][1] === 'pre' && testEmp_(v[i][3]) === emp) { pre = { score: +v[i][8], total: +v[i][9] }; break; }
+      for (var i = 0; i < v.length; i++) {
+        if (testEmp_(v[i][3]) !== emp) continue;
+        if (v[i][1] === type) used++;
+        if (v[i][1] === 'pre') pre = { score: +v[i][8], total: +v[i][9] };   // latest pre-test of this employee
       }
     }
+    var max = TEST_MAX[type];
+    if (max && used >= max) return { limit: true, used: used, max: max };
     var row = sh.getLastRow() + 1;
     sh.getRange(row, 4).setNumberFormat('@'); sh.getRange(row, 11).setNumberFormat('@');
     sh.getRange(row, 1, 1, TEST_HEAD.length).setValues([[new Date(), type, lang, emp, String(r.name || '').trim().slice(0, 80),
       +r.dept || '', String(r.deptOther || '').trim().slice(0, 80), String(r.team || '').trim().slice(0, 80),
       score, qs.length, detail, +r.sec || 0]]);
-    return { type: type, score: score, total: qs.length, detail: detail, wrong: type === 'post' ? wrong : [], pre: pre };
+    return { type: type, score: score, total: qs.length, detail: detail, wrong: type === 'post' ? wrong : [],
+      pre: type === 'post' ? pre : null, used: used + 1, max: max };
   } finally { lock.releaseLock(); }
+}
+
+// How many times this employee ID has already taken the pre-test or the post-test.
+function testUsed(emp, type) {
+  emp = testEmp_(emp); type = type === 'post' ? 'post' : 'pre';
+  var sh = testSheet_(), used = 0;
+  if (emp && sh.getLastRow() > 1) {
+    sh.getRange(2, 2, sh.getLastRow() - 1, 3).getValues().forEach(function (r) { if (r[0] === type && testEmp_(r[2]) === emp) used++; });
+  }
+  return { emp: emp, used: used, max: TEST_MAX[type] };
 }
 
 // Results page: all test rows + question texts in one call.
