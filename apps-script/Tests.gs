@@ -306,10 +306,10 @@ function submitTest(r) {
   lock.waitLock(15000);
   try {
     var ss = ss_(), qs = testBank_(ss, type).qs, ans = r.ans || {};
-    var score = 0, detail = '', wrong = [], pts = TEST_POINTS[type], passAt = TEST_PASS[type] * qs.length * pts;
+    var score = 0, detail = '', pts = TEST_POINTS[type], passAt = TEST_PASS[type] * qs.length * pts;
     qs.forEach(function (q, i) {
       var a = q[lang], ok = String(ans[q.k] == null ? '' : ans[q.k]).trim() === a[1];
-      if (ok) score += pts; else wrong.push({ n: i + 1, q: a[0], a: a[1] });
+      if (ok) score += pts;
       detail += ok ? '1' : '0';
     });
     var sh = testSheet_(ss), pre = null, preRow = null, used = 0;
@@ -332,7 +332,8 @@ function submitTest(r) {
     sh.getRange(row, 1, 1, TEST_HEAD.length).setValues([[new Date(), type, lang, emp, String(r.name || '').trim().slice(0, 80),
       +r.dept || '', String(r.deptOther || '').trim().slice(0, 80), String(r.team || '').trim().slice(0, 80),
       score, qs.length * pts, detail, +r.sec || 0, +r.pos || '']]);
-    return { type: type, score: score, total: qs.length * pts, detail: detail, passAt: passAt, wrong: type === 'post' ? wrong : [],
+    // no answer key goes back to the page: it only shows which question numbers were right or wrong
+    return { type: type, score: score, total: qs.length * pts, detail: detail, passAt: passAt,
       pre: type === 'post' ? pre : null, used: used + 1, max: max };
   } finally { lock.releaseLock(); }
 }

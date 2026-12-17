@@ -248,9 +248,7 @@ function summary() {
     h += '<div class="note">' + esc(L.noPre) + '</div>';
   }
   h += '<div class="dots">' + res.detail.split('').map(function (c, i) { return '<i style="background:' + (c === '1' ? '#16A34A' : '#DC2626') + '">' + (i + 1) + '</i>'; }).join('') + '</div>';
-  if (!res.wrong.length) h += '<div class="fix" style="text-align:center"><b>' + esc(L.quizAll) + '</b></div>';
-  else h += '<div class="fix"><b>' + esc(L.quizFix) + '</b>' + res.wrong.map(function (w) {
-    return '<div>' + w.n + '. ' + esc(w.q) + '<span>✅ ' + esc(w.a) + '</span></div>'; }).join('') + '</div>';
+  if (res.detail.indexOf('0') < 0) h += '<div class="fix" style="text-align:center"><b>' + esc(L.quizAll) + '</b></div>';
   return h + foot;
 }
 
