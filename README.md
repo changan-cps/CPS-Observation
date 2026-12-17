@@ -11,3 +11,21 @@ Shared assets for CPS web apps (Changan Rayong Plant).
 - Dashboard: https://changan-cps.github.io/CPS-Observation/?page=dash
 
 `index.html` embeds the Apps Script web app; responses are stored in the Google Sheet.
+
+## Pre-test / Post-test (แบบทดสอบก่อนเรียน / หลังเรียน)
+
+- Pre-test: https://changan-cps.github.io/CPS-Observation/?page=pre
+- Post-test: https://changan-cps.github.io/CPS-Observation/?page=post
+- Results: https://changan-cps.github.io/CPS-Observation/?page=test
+
+Source is in `apps-script/` (the survey's own `Code.gs`, `Survey.html` and `Dashboard.html` live only in the Apps Script project).
+To install in the Apps Script project of CPS Survey:
+
+1. Add a script file `Tests` and paste `apps-script/Tests.gs`.
+2. Add HTML files `Test` and `TestDash` and paste `apps-script/Test.html` and `apps-script/TestDash.html`.
+3. In `Code.gs`, add this as the first line inside `doGet(e)`:
+   `var tp = e && e.parameter && e.parameter.page; if (tp === 'pre' || tp === 'post' || tp === 'test') return testPage_(e, tp);`
+4. Deploy → Manage deployments → edit the existing deployment → New version (the web app URL stays the same).
+
+The 15 questions are created in a `TestQuestions` sheet on first use and can be edited there
+(`question | correct answer | wrong | wrong | wrong`). Answers go to the `Tests` sheet; pre and post are matched by employee ID.
