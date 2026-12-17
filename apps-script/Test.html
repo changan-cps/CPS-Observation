@@ -210,7 +210,7 @@ function findRes() {
 }
 function lookup(q, auto) {
   q = String(q || '').trim();
-  if (q.replace(/\s/g, '').length < 2) { found = null; finding = false; showRes(); return; }
+  if (!q.replace(/\s/g, '')) { found = null; finding = false; showRes(); return; }
   var my = ++seq; finding = true; showRes();
   google.script.run.withSuccessHandler(function (r) {
     if (my !== seq || step !== 4) return;

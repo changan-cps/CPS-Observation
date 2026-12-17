@@ -143,7 +143,7 @@ var TEST_TXT = {
     gain: 'พัฒนาขึ้น {n} คะแนน 🎉', same: 'คะแนนเท่ากับก่อนเรียน', drop: 'คะแนนลดลง {n} คะแนน',
     noPre: 'ไม่พบคะแนนก่อนเรียนของรหัสพนักงานนี้',
     who: 'ยืนยันตัวตนผู้ทำแบบทดสอบ', findPh: 'พิมพ์รหัสพนักงาน หรือ ชื่อ', find: 'ค้นหา', finding: 'กำลังค้นหา…',
-    findHint: 'พิมพ์แค่รหัสพนักงาน หรือแค่ชื่อ ระบบจะดึงข้อมูลจากแบบทดสอบก่อนเรียนมาให้อัตโนมัติ',
+    findHint: 'พิมพ์บางส่วนของรหัสพนักงาน หรือชื่อ ก็ได้ (เช่น 00233 หรือ Yure) ถ้ามีหลายคนจะขึ้นรายชื่อให้เลือก',
     pickOne: 'พบหลายรายชื่อ กรุณาเลือกชื่อของคุณ', notFound: 'ไม่พบข้อมูลแบบทดสอบก่อนเรียนของ "{q}"',
     needPre: 'ต้องทำแบบทดสอบก่อนเรียนก่อน จึงจะทำแบบทดสอบหลังเรียนได้ (ข้อมูลผู้ทำแบบทดสอบต้องเชื่อมกัน)',
     goPre: 'ไปทำแบบทดสอบก่อนเรียน', notMe: 'ไม่ใช่ฉัน', start: 'เริ่มทำแบบทดสอบ', yourPre: 'คะแนนแบบทดสอบก่อนเรียนของคุณ',
@@ -169,7 +169,7 @@ var TEST_TXT = {
     gain: '提高了 {n} 分 🎉', same: '与课前成绩相同', drop: '下降了 {n} 分',
     noPre: '未找到该工号的课前成绩',
     who: '确认答题人身份', findPh: '输入工号或姓名', find: '查找', finding: '查找中…',
-    findHint: '只需输入工号或姓名，系统会自动带出课前测试时填写的信息',
+    findHint: '输入工号或姓名的任意部分即可（例如 00233 或 Yure），有多人时请从列表中选择',
     pickOne: '找到多个姓名，请选择您的姓名', notFound: '未找到 "{q}" 的课前测试记录',
     needPre: '必须先完成课前测试，才能参加课后测试（答题人信息需要对应）',
     goPre: '去做课前测试', notMe: '不是我', start: '开始答题', yourPre: '您的课前测试得分',
@@ -337,12 +337,13 @@ function submitTest(r) {
   } finally { lock.releaseLock(); }
 }
 
-// Post-test sign-in: find people who took the pre-test by their employee ID (exact) or by part of their name.
+// Post-test sign-in: find people who took the pre-test by any part of their employee ID or of their name
+// (one character is enough; an exact employee ID comes first, then the newest).
 // Each match carries the details of their latest pre-test, that score, and how many post-tests they have used.
 function testFind(q) {
   var raw = String(q == null ? '' : q).trim(), id = testEmp_(raw), nm = raw.replace(/\s/g, '').toLowerCase();
   var out = { q: raw, list: [], max: TEST_MAX.post, total: 0, passAt: 0 };
-  if (nm.length < 2) return out;
+  if (!nm) return out;
   var sh = testSheet_(), people = {}, order = [];
   if (sh.getLastRow() > 1) {
     sh.getRange(2, 1, sh.getLastRow() - 1, TEST_HEAD.length).getValues().forEach(function (v) {
@@ -357,12 +358,11 @@ function testFind(q) {
       }
     });
   }
-  if (people[id] && people[id].pre) out.list = [people[id]];
-  else {
-    for (var i = order.length - 1; i >= 0 && out.list.length < 10; i--) {   // newest first
-      var p = people[order[i]];
-      if (p.pre && p.name.replace(/\s/g, '').toLowerCase().indexOf(nm) >= 0) out.list.push(p);
-    }
+  if (people[id] && people[id].pre) out.list.push(people[id]);
+  for (var i = order.length - 1; i >= 0 && out.list.length < 20; i--) {   // newest first
+    var p = people[order[i]];
+    if (!p.pre || p.emp === id) continue;
+    if (p.emp.indexOf(id) >= 0 || p.name.replace(/\s/g, '').toLowerCase().indexOf(nm) >= 0) out.list.push(p);
   }
   var n = testBank_(null, 'post').qs.length;
   out.total = n * TEST_POINTS.post; out.passAt = TEST_PASS.post * n * TEST_POINTS.post;

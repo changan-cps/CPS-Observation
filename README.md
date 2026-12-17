@@ -31,8 +31,8 @@ The questions (15 pre-test, 30 post-test) are created in the `TestQuestions` and
 (`question | correct answer | wrong | wrong | wrong`). The post-test uses its own set from a `TestQuestionsPost` sheet
 (same layout); while that sheet has no questions it uses the pre-test set. Answers go to the `Tests` sheet; pre and post are matched by employee ID.
 
-Post-test sign-in: only people who took the pre-test can take the post-test. The page finds them by employee ID or part of
-their name (`testFind`), shows their details and pre-test score (level: 0–50% low, 51–80% medium, 81–100% very good) and
+Post-test sign-in: only people who took the pre-test can take the post-test. The page finds them by any part of their employee ID or
+name, from one character (`testFind`; several matches give a list to pick from), shows their details and pre-test score (level: 0–50% low, 51–80% medium, 81–100% very good) and
 the pass mark, then "Start" opens the questions. The details saved with the post-test always come from the pre-test.
 A device that took a test remembers that employee ID in the browser (a web app cannot see IP addresses) and brings the person up directly.
 Each test can be taken 3 times per employee ID; the results table shows each person's best round (the later one on a tie).
