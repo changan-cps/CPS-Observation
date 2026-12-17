@@ -58,7 +58,7 @@ var CT_TXT = {
     year: 'ปี', doSurvey: 'ทำแบบสำรวจ', dash: 'Dashboard', noYear: 'ยังไม่มีแบบสำรวจ',
     courses: 'หลักสูตรอบรม', addCourse: 'เพิ่มหลักสูตร', addYear: 'เพิ่ม / แก้ไขปี', noCourse: 'ยังไม่มีหลักสูตร',
     sessions: 'รอบการอบรม', noSession: 'ยังไม่มีรอบการอบรม', nextSession: 'รอบถัดไป', sessionsN: '{n} รอบ',
-    pre: 'แบบทดสอบก่อนเรียน', post: 'แบบทดสอบหลังเรียน', results: 'ผลคะแนน', edit: 'แก้ไขหลักสูตร', qr: 'QR Code',
+    pre: 'แบบทดสอบก่อนเรียน', post: 'แบบทดสอบหลังเรียน', preS: 'ก่อนเรียน', postS: 'หลังเรียน', results: 'ผลคะแนน', edit: 'แก้ไขหลักสูตร', qr: 'QR Code',
     oldCps: 'CPS (แบบทดสอบชุดเดิม)', place: 'สถานที่', trainer: 'วิทยากร', today: 'วันนี้', allSessions: 'ทุกรอบ',
     pickSession: 'เลือกรอบการอบรม', session: 'รอบการอบรม', qrFor: 'QR Code ของรอบนี้', copy: 'คัดลอกลิงก์', copied: 'คัดลอกแล้ว',
     // test
@@ -90,7 +90,7 @@ var CT_TXT = {
     year: '年份', doSurvey: '填写调查', dash: '看板', noYear: '暂无调查',
     courses: '培训课程', addCourse: '新增课程', addYear: '新增 / 编辑年份', noCourse: '暂无课程',
     sessions: '培训场次', noSession: '暂无培训场次', nextSession: '下一场', sessionsN: '{n} 场',
-    pre: '课前测试', post: '课后测试', results: '成绩', edit: '编辑课程', qr: '二维码',
+    pre: '课前测试', post: '课后测试', preS: '课前', postS: '课后', results: '成绩', edit: '编辑课程', qr: '二维码',
     oldCps: 'CPS（原测试）', place: '地点', trainer: '讲师', today: '今天', allSessions: '全部场次',
     pickSession: '选择培训场次', session: '培训场次', qrFor: '本场次二维码', copy: '复制链接', copied: '已复制',
     lang: 'กรุณาเลือกภาษา · 请选择语言', info: '答题人信息', emp: '工号', empPh: '例如：12345', name: '姓名',

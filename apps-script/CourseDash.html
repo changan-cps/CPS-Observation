@@ -5,41 +5,71 @@
 <meta charset="utf-8">
 <?!= common ?>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <style>
-  body { background:linear-gradient(180deg,#0B1F8F 0,#0B1F8F 150px,var(--bg) 150px); }
-  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 14px; }
-  .bar select, .bar input { width:auto; padding:8px 10px; font-size:14px; border-radius:10px; }
-  .bar .btn { flex:none; }
+  /* same layout as the CPS pre/post-test results page (TestDash) */
+  :root { --g:#16A34A; --r:#DC2626; --soft:#EEF2FF; }
+  body { background:#DDE3F0; font-family:'Microsoft YaHei','PingFang SC','Noto Sans Thai',system-ui,sans-serif; font-size:14px; }
+  .bar0 { background:var(--navy); color:#fff; padding:10px 16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  .bar0 b { font-size:16px; margin-right:auto; }
+  .bar0 select, .bar0 button { font-family:inherit; font-size:14px; padding:8px 12px; border-radius:8px; border:none; width:auto; }
+  .bar0 button { background:#fff; color:var(--navy); font-weight:700; cursor:pointer; }
+  .bar0 a.lk { background:#FBBF24; color:#1F2937; padding:8px 12px; border-radius:8px; font-weight:700; text-decoration:none; }
+  .bar0 a.lk2 { color:#fff; border:1px solid rgba(255,255,255,.5); padding:7px 10px; border-radius:8px; text-decoration:none; font-size:13px; }
+  .bar0 .hl { height:30px; background:#fff; border-radius:6px; padding:2px 3px; }
+  .bar0 .upd { font-size:12px; opacity:.85; }
+  .layout { display:grid; grid-template-columns:260px minmax(0,1fr); gap:14px; padding:14px 20px; align-items:start; }
+  .qrs { position:sticky; top:72px; background:#fff; border-radius:14px; padding:14px; box-shadow:0 1px 6px rgba(11,31,143,.08); display:grid; gap:14px; text-align:center; }
+  .qrs h2 { margin:0; font-size:15px; line-height:1.4; }
+  .qtabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .qtabs button { border:2px solid var(--soft); background:#fff; color:var(--navy); border-radius:10px; padding:8px 4px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+  .qtabs button.on { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .qr { display:block; text-decoration:none; color:var(--navy); background:var(--soft); border-radius:12px; padding:12px; }
+  .qr b { display:block; font-size:18px; margin-bottom:4px; } .qr small { display:block; color:var(--mute); margin-bottom:8px; }
+  .qr svg { display:block; width:100%; height:auto; border-radius:8px; background:#fff; }
+  .qr span { display:block; font-size:11px; color:var(--mute); margin-top:6px; word-break:break-all; }
+  main { display:grid; gap:12px; min-width:0; }
+  .panel { background:#fff; border-radius:14px; padding:14px 16px; box-shadow:0 1px 6px rgba(11,31,143,.08); min-width:0; }
+  h2 { margin:0 0 10px; font-size:17px; color:var(--navy); } h2 small { font-size:12.5px; color:var(--mute); font-weight:400; margin-left:6px; }
   .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
-  .tile { background:var(--bg); border-radius:14px; padding:12px; }
-  .tile .v { font-size:26px; font-weight:800; color:var(--navy); } .tile .v small { font-size:14px; font-weight:600; }
-  .tile .l { font-weight:700; } .tile .e { font-size:12.5px; color:var(--mute); }
+  .tile { background:var(--soft); border-radius:12px; padding:12px 14px; }
+  .tile .v { font-size:34px; font-weight:800; color:var(--navy); line-height:1.05; } .tile .v small { font-size:15px; color:var(--mute); font-weight:600; }
+  .tile .l { font-size:14px; font-weight:700; margin-top:4px; } .tile .e { font-size:12.5px; color:var(--mute); }
+  .up { color:var(--g); font-weight:700; } .dn { color:var(--r); font-weight:700; } .eq { color:var(--mute); }
   .scroll { overflow-x:auto; }
-  table.rep { border-collapse:collapse; font-size:13.5px; min-width:100%; }
+  .find { width:100%; max-width:340px; border:2px solid var(--line); border-radius:10px; padding:9px 12px; font-size:14px; font-family:inherit; margin-bottom:10px; }
+  table.rep { border-collapse:collapse; min-width:100%; }
   .rep th, .rep td { border:1px solid #CBD5E1; text-align:center; padding:6px; white-space:nowrap; }
-  .rep th { font-size:12px; line-height:1.35; white-space:normal; min-width:60px; }
-  .rep th.i { background:#BDD7EE; } .rep th.a { background:#0070C0; color:#fff; } .rep th.b { background:#375623; color:#fff; } .rep th.c { background:#7030A0; color:#fff; min-width:110px; }
+  .rep th { font-size:12px; line-height:1.35; white-space:normal; min-width:62px; vertical-align:middle; }
+  .rep th.i { background:#BDD7EE; color:#1F2937; } .rep th.a { background:#0070C0; color:#fff; } .rep th.b { background:#375623; color:#fff; } .rep th.c { background:#7030A0; color:#fff; min-width:110px; }
   .rep td.l { text-align:left; } .rep td.e { border-left:2px solid #1F2937; }
-  .ok { color:var(--ok); font-weight:700; } .no { color:var(--bad); font-weight:700; }
-  .find { max-width:340px; margin-bottom:10px; }
-  @media (min-width:900px) { .wrap.wide { padding:22px 28px 40px; } }
-  @media (max-width:800px) { .tiles { grid-template-columns:repeat(2,1fr); } }
+  .ok { color:var(--g); font-weight:700; } .no { color:var(--r); font-weight:700; }
+  @media (max-width:1100px) {
+    .layout { grid-template-columns:1fr; padding:12px; }
+    .qrs { position:static; max-width:420px; width:100%; justify-self:center; }
+    .qr svg { max-width:260px; margin:0 auto; }
+  }
+  @media (max-width:700px) {
+    body { font-size:13px; } .layout { padding:8px; gap:8px; } .panel { padding:12px; border-radius:12px; }
+    .bar0 { padding:8px 10px; gap:6px; } .bar0 b { width:100%; font-size:15px; }
+    .bar0 select, .bar0 button, .bar0 a.lk, .bar0 a.lk2 { font-size:12.5px; padding:6px 9px; } .bar0 .upd { display:none; }
+    .tiles { grid-template-columns:repeat(2,1fr); gap:8px; } .tile { padding:10px; } .tile .v { font-size:26px; }
+    .find { max-width:none; } .rep th { font-size:11px; min-width:54px; } .rep td { padding:5px 4px; font-size:12px; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap wide">
-  <div class="brand"><img class="hl" id="hl" alt=""><div class="t">CHANGAN · Rayong Plant<br><span id="bt"></span></div></div>
-  <div class="card">
-    <div class="bar">
-      <a class="btn s sm" id="bk">←</a>
-      <select id="fSess"></select><select id="fDept"></select>
-      <select id="fLang"><option value="th">ภาษาไทย</option><option value="cn">中文</option></select>
-      <button class="btn p sm" id="bX"></button><button class="btn s sm" id="bR"></button>
-      <a class="btn s sm" id="bS" target="_blank">Google Sheet</a>
-    </div>
-    <div id="main"></div>
-  </div>
+<div class="bar0">
+  <img class="hl" id="hl" alt="CPS">
+  <b id="ttl"></b>
+  <a class="lk" id="lkPre"></a><a class="lk" id="lkPost"></a>
+  <select id="fSess"></select><select id="fDept"></select>
+  <select id="fLang"><option value="th">ไทย</option><option value="cn">中文</option></select>
+  <button id="bX"></button><button id="bR"></button>
+  <a class="lk2" id="lkCourse"></a><a class="lk2" id="lkHome"></a><a class="lk2" id="lkSheet" target="_blank"></a>
+  <span class="upd" id="upd"></span>
 </div>
+<div class="layout"><aside class="qrs" id="qrs"></aside><main id="main"></main></div>
 <script>
 var D = <?!= data ?>, X = D.dash, lang = getLang(), L = D.txt[lang], find = '';
 // row: 0 time, 1 session, 2 set, 3 lang, 4 emp, 5 name, 6 level, 7 dept, 8 deptOther, 9 team, 10 score, 11 total, 12 detail, 13 answers JSON
@@ -47,28 +77,62 @@ var R = { t: 0, s: 1, set: 2, emp: 4, name: 5, lv: 6, dept: 7, other: 8, team: 9
 document.getElementById('hl').src = 'data:image/webp;base64,' + D.helmet;
 var fSess = document.getElementById('fSess'), fDept = document.getElementById('fDept'), fLang = document.getElementById('fLang');
 fLang.value = lang;
-// colour bands of the understanding score (%): 0-25 red, 26-50 orange, 51-80 yellow, 81-100 green
-var BANDS = [[25, 'FFC7CE', '9C0006'], [50, 'FCD5B4', '974706'], [80, 'FFEB9C', '7F6000'], [100, 'C6EFCE', '006100']];
+var BANDS = [[25, 'FFC7CE', '9C0006'], [50, 'FCD5B4', '974706'], [80, 'FFEB9C', '7F6000'], [100, 'C6EFCE', '006100']];   // understanding %: red, orange, yellow, green
 function band(p) { for (var i = 0; i < BANDS.length; i++) if (p <= BANDS[i][0]) return BANDS[i]; return BANDS[3]; }
 var CMP = { up: ['▲', 'C6EFCE', '006100'], down: ['▼', 'FFC7CE', '9C0006'], even: ['=', 'FFEB9C', '7F6000'] };
+var qrPick = ''; try { qrPick = localStorage.getItem('cpsCourseQr') || ''; } catch (e) {}
+function num(v) { return v === '' || v == null ? '' : String(Math.round(v * 100) / 100); }
+function sess(id) { return X.sessions.filter(function (s) { return s.id === id; })[0]; }
+function testUrl(set) { return link('page=ct&c=' + encodeURIComponent(X.course.id) + '&set=' + set + (fSess.value ? '&s=' + encodeURIComponent(fSess.value) : '')); }
+function sets() { return ['pre', 'post'].filter(function (k) { return X.course[k]; }); }
 
 function chrome() {
   L = D.txt[lang];
-  if (X.missing) { document.getElementById('main').innerHTML = '<div class="empty">' + esc(L.none) + '</div>'; return; }
-  document.getElementById('bt').textContent = nm(X.course, lang) + ' · ' + L.results;
-  document.getElementById('bk').textContent = '← ' + L.back;
-  document.getElementById('bk').href = link('page=course&c=' + encodeURIComponent(X.course.id));
+  if (X.missing) { document.getElementById('main').innerHTML = '<div class="panel"><div class="empty">' + esc(L.none) + '</div></div>'; return; }
+  document.getElementById('ttl').textContent = nm(X.course, lang) + ' · ' + L.results;
+  var lp = document.getElementById('lkPre'), lq = document.getElementById('lkPost');
+  lp.textContent = '📝 ' + L.preS; lp.href = testUrl('pre'); lp.style.display = X.course.pre ? '' : 'none';
+  lq.textContent = '📝 ' + L.postS; lq.href = testUrl('post'); lq.style.display = X.course.post ? '' : 'none';
   document.getElementById('bX').textContent = '⬇ ' + L.excel;
   document.getElementById('bR').textContent = '⟳ ' + L.refresh;
-  document.getElementById('bS').href = X.sheet;
+  var lc = document.getElementById('lkCourse'); lc.textContent = '🎓 ' + nm(X.course, lang); lc.href = link('page=course&c=' + encodeURIComponent(X.course.id));
+  var lh = document.getElementById('lkHome'); lh.textContent = '🏠 ' + L.home; lh.href = link('page=home&v=train');
+  var ls = document.getElementById('lkSheet'); ls.textContent = '⚙ Google Sheet'; ls.href = X.sheet;
   var sv = fSess.value, dv = fDept.value;
   fSess.innerHTML = '<option value="">' + esc(L.allSessions) + '</option>' + X.sessions.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(sessText(s, lang)) + '</option>'; }).join('');
   fDept.innerHTML = '<option value="">' + esc(L.allDept) + '</option>' + L.depts.map(function (d) { return '<option value="' + d.c + '">' + esc(d.n) + '</option>'; }).join('');
   fSess.value = sv; fDept.value = dv;
+  document.getElementById('upd').textContent = new Date().toLocaleTimeString();
+  qrs();
 }
-function sess(id) { return X.sessions.filter(function (s) { return s.id === id; })[0]; }
+// QR code of one test at a time (pre / post), for the chosen session when one is picked
+function qrs() {
+  var S = sets(); if (!S.length) { document.getElementById('qrs').innerHTML = ''; return; }
+  var k = S.indexOf(qrPick) >= 0 ? qrPick : S[0], u = testUrl(k), s = sess(fSess.value);
+  document.getElementById('qrs').innerHTML = '<h2>📱 ' + esc(lang === 'cn' ? '扫码参加测试' : 'สแกนเพื่อทำแบบทดสอบ') + '</h2>' +
+    (S.length > 1 ? '<div class="qtabs">' + S.map(function (x) { return '<button data-qr="' + x + '" class="' + (x === k ? 'on' : '') + '">' + esc(L[x + 'S']) + '</button>'; }).join('') + '</div>' : '') +
+    '<a class="qr" href="' + esc(u) + '"><b>' + esc(L[k + 'S']) + '</b><small>' + esc(s ? sessText(s, lang) : L.allSessions) + '</small>' + qrSvg(u, 6) + '<span>' + esc(u.replace(/^https:\/\//, '')) + '</span></a>';
+}
+document.getElementById('qrs').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-qr]'); if (!b) return;
+  qrPick = b.dataset.qr; try { localStorage.setItem('cpsCourseQr', qrPick); } catch (err) {} qrs();
+});
+
+// sections of one test: scored questions grouped under the section header above them; detail has one digit per scored question
+function groups(items) {
+  var out = [], cur = { n: '', th: '', cn: '', idx: [], full: 0 }, k = 0;
+  items.forEach(function (q) {
+    if (q.t === 'section') { if (cur.idx.length) out.push(cur); cur = { th: q.th, cn: q.cn, idx: [], full: 0 }; return; }
+    if (!q.s) return;
+    cur.idx.push({ k: k++, p: q.p || 1 }); cur.full += q.p || 1;
+  });
+  if (cur.idx.length) out.push(cur);
+  if (out.length === 1 && !out[0].th) return [];   // no sections: the total is enough
+  return out;
+}
+var G = {};
 function rows() { return X.rows.filter(function (r) { return (!fSess.value || r[R.s] === fSess.value) && (!fDept.value || +r[R.dept] === +fDept.value); }); }
-// one entry per employee: the best pre-test and the best post-test (the later one on a tie), and which round each was
+// one entry per employee: the best pre-test and the best post-test (the later one on a tie) and which round each was
 function people() {
   var map = {}, out = [];
   rows().forEach(function (r) {
@@ -81,6 +145,7 @@ function people() {
   out.forEach(function (p) { p.row = p.pre || p.post; });
   return out;
 }
+function passAt(r) { return X.course.passPct ? Math.round(r[R.tot] * X.course.passPct) / 100 : 0; }
 function compare(p) {
   if (!p.pre || !p.post || !p.pre[R.tot] || !p.post[R.tot]) return null;
   var same = p.pre[R.tot] === p.post[R.tot];
@@ -89,34 +154,49 @@ function compare(p) {
   var k = d > 0 ? 'up' : d < 0 ? 'down' : 'even';
   return { k: k, t: CMP[k][0] + ' ' + L[k] + (d ? ' ' + (d > 0 ? '+' : '−') + Math.abs(d) + (same ? ' ' + L.pts : '%') : '') };
 }
-function passAt(r) { return X.course.passPct ? Math.round(r[R.tot] * X.course.passPct) / 100 : 0; }
-function verdict(r) { if (!r || !r[R.tot]) return ''; var pa = passAt(r); return pa ? (r[R.sc] >= pa ? 'Pass' : 'Not Pass') : ''; }
 function head() {
-  return { info: ['No.', L.session, 'Workshop', 'Level', L.emp, L.name, L.attempt + (lang === 'cn' ? '（课前 / 课后）' : ' (ก่อน / หลัง)')],
-           a: [L.sumPts, L.und + ' (%)'], b: [L.sumPts, L.und + ' (%)', 'Pass / Not Pass' + (X.course.passPct ? ' (>=' + X.course.passPct + '%)' : '')], c: L.cmpCol };
+  function secs(g) { return g.map(function (s, i) { return (i + 1) + '. ' + ((lang === 'cn' ? s.cn || s.th : s.th) || (lang === 'cn' ? '其他' : 'ทั่วไป')) + ' (' + fill(L.ptsN, { n: num(s.full) }) + ')'; }); }
+  function full(set) { var it = X[set].filter(function (q) { return q.s; }); return it.reduce(function (a, q) { return a + (q.p || 1); }, 0); }
+  var fa = full('pre'), fb = full('post'), pb = X.course.passPct ? Math.round(fb * X.course.passPct) / 100 : 0;
+  return { info: ['No.', L.session, 'Workshop', 'Level', L.emp, L.name, L.attempt + (lang === 'cn' ? '（课前 / 课后）' : ' (ก่อนเรียน / หลังเรียน)')],
+           a: X.course.pre ? secs(G.pre).concat([L.sumPts + ' (' + fill(L.ptsN, { n: num(fa) }) + ')', L.und + ' (%)']) : [],
+           b: X.course.post ? secs(G.post).concat([L.sumPts + ' (' + fill(L.ptsN, { n: num(fb) }) + ')', pb ? 'Pass / Not Pass (>=' + num(pb) + ' ' + L.pts + ')' : L.und + ' (%)']) : [],
+           c: X.course.pre && X.course.post ? L.cmpCol : '' };
 }
 function cells(p) {   // one table row without No.
   var r = p.row, cp = compare(p);
-  function side(x, post) {
-    if (!x) return post ? ['', '', ''] : ['', ''];
-    var v = [x[R.tot] ? x[R.sc] + ' / ' + x[R.tot] : '✓', x[R.tot] ? pct(x[R.sc], x[R.tot]) + '%' : ''];
-    return post ? v.concat([verdict(x)]) : v;
+  function side(x, g, post) {
+    var n = g.length + 2;
+    if (!x) { var e = []; for (var i = 0; i < n; i++) e.push(''); return e; }
+    var d = String(x[R.det] || '');
+    var v = g.map(function (s) { return num(s.idx.reduce(function (a, q) { return a + (d.charAt(q.k) === '1' ? q.p : 0); }, 0)); });
+    v.push(x[R.tot] ? num(x[R.sc]) : '✓');
+    var pa = post && passAt(x);
+    v.push(!x[R.tot] ? '' : pa ? (x[R.sc] >= pa ? 'Pass' : 'Not Pass') : pct(x[R.sc], x[R.tot]) + '%');
+    return v;
   }
-  return [sessText(sess(r[R.s]), lang), deptName(r[R.dept], r[R.other], L), L.posO[r[R.lv] - 1] || '', p.emp, r[R.name], (p.bpre || '–') + ' / ' + (p.bpost || '–')]
-    .concat(side(p.pre), side(p.post, true), [cp ? cp.t : '']);
+  var out = [sessText(sess(r[R.s]), lang), deptName(r[R.dept], r[R.other], L), L.posO[r[R.lv] - 1] || '', p.emp, r[R.name], (p.bpre || '–') + ' / ' + (p.bpost || '–')];
+  if (X.course.pre) out = out.concat(side(p.pre, G.pre));
+  if (X.course.post) out = out.concat(side(p.post, G.post, true));
+  if (X.course.pre && X.course.post) out.push(cp ? cp.t : '');
+  return out;
 }
 function draw() {
   if (X.missing) return;
-  var P = people(), pre = P.filter(function (p) { return p.pre; }), post = P.filter(function (p) { return p.post; });
-  function avg(list, set) { var l = list.filter(function (p) { return p[set][R.tot]; }); return l.length ? Math.round(l.reduce(function (s, p) { return s + pct(p[set][R.sc], p[set][R.tot]); }, 0) / l.length) + '%' : '–'; }
-  var passed = post.filter(function (p) { return verdict(p.post) === 'Pass'; }).length, both = P.filter(function (p) { return p.pre && p.post; });
-  var h = '<div class="tiles">' +
-    '<div class="tile"><div class="v">' + pre.length + ' <small>' + esc(L.people) + '</small></div><div class="l">' + esc(L.pre) + '</div><div class="e">' + esc(L.avg) + ' ' + avg(pre, 'pre') + '</div></div>' +
-    '<div class="tile"><div class="v">' + post.length + ' <small>' + esc(L.people) + '</small></div><div class="l">' + esc(L.post) + '</div><div class="e">' + esc(L.avg) + ' ' + avg(post, 'post') + '</div></div>' +
-    '<div class="tile"><div class="v">' + (X.course.passPct && post.length ? pct(passed, post.length) + '%' : '–') + '</div><div class="l">' + esc(L.passRate) + '</div><div class="e">' + passed + ' / ' + post.length + ' ' + esc(L.people) + '</div></div>' +
-    '<div class="tile"><div class="v">' + both.length + ' <small>' + esc(L.people) + '</small></div><div class="l">' + esc(L.both) + '</div><div class="e">' + esc(L.pre) + ' ' + avg(both, 'pre') + ' → ' + esc(L.post) + ' ' + avg(both, 'post') + '</div></div></div>';
-  h += '<h2 style="margin-top:18px">' + esc(L.list) + ' <small style="color:var(--mute);font-size:14px">' + P.length + ' ' + esc(L.people) + '</small></h2>' +
-    '<input class="find" id="find" type="text" placeholder="' + esc(L.search) + '" value="' + esc(find) + '"><div class="scroll" id="plist"></div>';
+  G = { pre: groups(X.pre), post: groups(X.post) };
+  var P = people(), pre = P.filter(function (p) { return p.pre; }), post = P.filter(function (p) { return p.post; }), both = P.filter(function (p) { return p.pre && p.post; });
+  function avg(list, set) { var l = list.filter(function (p) { return p[set][R.tot]; }); return l.length ? l.reduce(function (s, p) { return s + pct(p[set][R.sc], p[set][R.tot]); }, 0) / l.length : null; }
+  function show(v) { return v === null ? '–' : Math.round(v) + '%'; }
+  var bPre = avg(both, 'pre'), bPost = avg(both, 'post'), ch = bPre === null || bPost === null ? null : Math.round(bPost) - Math.round(bPre);
+  var passed = post.filter(function (p) { var pa = passAt(p.post); return pa && p.post[R.sc] >= pa; }).length;
+  var h = '<div class="panel"><div class="tiles">' +
+    '<div class="tile"><div class="v">' + pre.length + ' <small>' + esc(L.people) + '</small></div><div class="l">' + esc(L.pre) + '</div><div class="e">' + esc(L.avg) + ' ' + show(avg(pre, 'pre')) + '</div></div>' +
+    '<div class="tile"><div class="v">' + post.length + ' <small>' + esc(L.people) + '</small></div><div class="l">' + esc(L.post) + '</div><div class="e">' + esc(L.avg) + ' ' + show(avg(post, 'post')) +
+      (X.course.passPct ? ' · ' + esc(L.passRate) + ' ' + passed + '/' + post.length : '') + '</div></div>' +
+    '<div class="tile"><div class="v">' + both.length + ' <small>' + esc(L.people) + '</small></div><div class="l">' + esc(L.both) + '</div><div class="e">' + esc(L.pre) + ' ' + show(bPre) + ' → ' + esc(L.post) + ' ' + show(bPost) + '</div></div>' +
+    '<div class="tile"><div class="v"><span class="' + (ch > 0 ? 'up' : ch < 0 ? 'dn' : 'eq') + '">' + (ch === null ? '–' : (ch > 0 ? '▲ +' : ch < 0 ? '▼ −' : '') + Math.abs(ch) + '%') + '</span></div><div class="l">' + esc(L.change) + '</div><div class="e">' + esc(L.both) + '</div></div></div></div>';
+  h += '<div class="panel"><h2>' + esc(L.list) + '<small>' + P.length + ' ' + esc(L.people) + '</small></h2>' +
+    '<input class="find" id="find" type="text" placeholder="' + esc(L.search) + '" value="' + esc(find) + '"><div class="scroll" id="plist"></div></div>';
   document.getElementById('main').innerHTML = h;
   document.getElementById('find').oninput = function (e) { find = e.target.value; table(); };
   table();
@@ -126,21 +206,22 @@ function table() {
   var P = listed(), H = head();
   if (!P.length) { document.getElementById('plist').innerHTML = '<div class="empty">' + esc(L.none) + '</div>'; return; }
   var h = '<table class="rep"><tr>' + H.info.map(function (t) { return '<th class="i" rowspan="2">' + esc(t) + '</th>'; }).join('') +
-    '<th class="a" colspan="2">' + esc(L.pre) + '</th><th class="b" colspan="3">' + esc(L.post) + '</th><th class="c" rowspan="2">' + esc(H.c) + '</th></tr><tr>' +
+    (H.a.length ? '<th class="a" colspan="' + H.a.length + '">' + esc(L.pre) + '</th>' : '') + (H.b.length ? '<th class="b" colspan="' + H.b.length + '">' + esc(L.post) + '</th>' : '') +
+    (H.c ? '<th class="c" rowspan="2">' + esc(H.c) + '</th>' : '') + '</tr><tr>' +
     H.a.map(function (t) { return '<th class="a">' + esc(t) + '</th>'; }).join('') + H.b.map(function (t) { return '<th class="b">' + esc(t) + '</th>'; }).join('') + '</tr>';
+  var ni = H.info.length - 1, e1 = ni, e2 = ni + H.a.length, e3 = ni + H.a.length + H.b.length;
   h += P.map(function (p, i) {
-    var c = cells(p), cp = compare(p), last = c.length - 1;
+    var c = cells(p), cp = compare(p);
     return '<tr><td>' + (i + 1) + '</td>' + c.map(function (v, j) {
-      var cls = (j <= 2 || j === 4 ? 'l' : '') + (j === 6 || j === 8 || j === last ? ' e' : '') + (v === 'Pass' ? ' ok' : v === 'Not Pass' ? ' no' : '');
+      var cls = (j <= 2 || j === 4 ? 'l' : '') + ((j === e1 && H.a.length) || (j === e2 && H.b.length) || (j === e3 && H.c) ? ' e' : '') + (v === 'Pass' ? ' ok' : v === 'Not Pass' ? ' no' : '');
       var m = /^(\d+)%$/.exec(v), b = m && band(+m[1]);
-      if (j === last) b = cp && CMP[cp.k];
+      if (H.c && j === e3) b = cp && CMP[cp.k];
       return '<td class="' + cls + '"' + (b ? ' style="background:#' + b[1] + ';color:#' + b[2] + ';font-weight:700"' : '') + '>' + esc(v) + '</td>';
     }).join('') + '</tr>';
   }).join('') + '</table>';
   document.getElementById('plist').innerHTML = h;
 }
 
-// text of one stored answer
 function answerText(q, v) {
   if (v == null || v === '') return '';
   var o = lang === 'cn' ? q.ocn : q.o;
@@ -148,47 +229,57 @@ function answerText(q, v) {
   if (q.t === 'multi') return (v || []).map(function (i) { return o[i]; }).join(', ');
   return String(v);
 }
+// Excel in the same layout: two header rows, blue pre-test block, green post-test block, purple comparison; second sheet: every answer
 function exportXlsx() {
   if (!window.ExcelJS) return alert('Excel library could not be loaded');
-  var P = listed(), H = head(), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Results', { views: [{ state: 'frozen', xSplit: 7, ySplit: 2 }] });
-  var ni = H.info.length, tot = ni + 2 + 3 + 1, i;
-  var r1 = H.info.slice().concat([L.pre, null, L.post, null, null, H.c]);
-  ws.addRow(r1); ws.addRow(H.info.map(function () { return null; }).concat(H.a, H.b, [null]));
-  for (i = 1; i <= ni; i++) ws.mergeCells(1, i, 2, i);
-  ws.mergeCells(1, ni + 1, 1, ni + 2); ws.mergeCells(1, ni + 3, 1, ni + 5); ws.mergeCells(1, tot, 2, tot);
+  var P = listed(), H = head(), wb = new ExcelJS.Workbook();
+  var ni = H.info.length, na = H.a.length, nb = H.b.length, nc = H.c ? 1 : 0, tot = ni + na + nb + nc, i, c, r;
+  var ws = wb.addWorksheet('Results', { views: [{ state: 'frozen', xSplit: ni, ySplit: 2 }] });
+  var r1 = H.info.slice();
+  if (na) { r1.push(L.pre); for (i = 1; i < na; i++) r1.push(null); }
+  if (nb) { r1.push(L.post); for (i = 1; i < nb; i++) r1.push(null); }
+  if (nc) r1.push(H.c);
+  ws.addRow(r1); ws.addRow(H.info.map(function () { return null; }).concat(H.a, H.b, nc ? [null] : []));
+  for (c = 1; c <= ni; c++) ws.mergeCells(1, c, 2, c);
+  if (na > 1) ws.mergeCells(1, ni + 1, 1, ni + na);
+  if (nb > 1) ws.mergeCells(1, ni + na + 1, 1, ni + na + nb);
+  if (nc) ws.mergeCells(1, tot, 2, tot);
   P.forEach(function (p, k) {
-    var row = [k + 1].concat(cells(p)).map(function (v, j) {
-      if (j === 5 || j === 4) return String(v);
-      var m = /^(\d+)%$/.exec(v); return m ? +m[1] / 100 : v === '' ? null : v;
-    });
-    ws.addRow(row);
+    ws.addRow([k + 1].concat(cells(p)).map(function (v, j) {
+      if (j <= 6) return v === '' ? null : v;   // info columns stay text (employee ID, rounds)
+      var m = /^(\d+)%$/.exec(v); if (m) return +m[1] / 100;
+      return /^-?\d+(\.\d+)?$/.test(v) ? +v : v === '' ? null : v;
+    }));
   });
-  var line = { style: 'thin', color: { argb: 'FF9CA3AF' } };
+  var line = { style: 'thin', color: { argb: 'FF9CA3AF' } }, thick = { style: 'medium', color: { argb: 'FF1F2937' } };
   function paint(cell, rgb, font) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + rgb } }; cell.font = { bold: true, color: { argb: 'FF' + font }, size: 10 }; cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; }
-  for (var r = 1; r <= P.length + 2; r++) for (var c = 1; c <= tot; c++) {
-    var cell = ws.getCell(r, c);
-    cell.border = { top: line, bottom: line, left: line, right: line };
-    if (r <= 2) paint(cell, c <= ni ? 'BDD7EE' : c <= ni + 2 ? '0070C0' : c < tot ? '375623' : '7030A0', c <= ni ? '1F2937' : 'FFFFFF');
+  for (r = 1; r <= P.length + 2; r++) for (c = 1; c <= tot; c++) {
+    var cell = ws.getCell(r, c), blockStart = (na && c === ni + 1) || (nb && c === ni + na + 1) || (nc && c === tot);
+    cell.border = { top: line, bottom: line, left: blockStart ? thick : line, right: c === tot ? thick : line };
+    if (r <= 2) paint(cell, c <= ni ? 'BDD7EE' : c <= ni + na ? '0070C0' : c <= ni + na + nb ? '375623' : '7030A0', c <= ni ? '1F2937' : 'FFFFFF');
     else {
       cell.alignment = { horizontal: c === 2 || c === 3 || c === 6 ? 'left' : 'center', vertical: 'middle' };
-      if (typeof cell.value === 'number' && (c === ni + 2 || c === ni + 4)) { var b = band(Math.round(cell.value * 100)); cell.numFmt = '0%'; paint(cell, b[1], b[2]); }
+      if (typeof cell.value === 'number' && cell.value <= 1 && (c === ni + na || c === ni + na + nb) && /%/.test(String(ws.getCell(2, c).value))) {
+        var b = band(Math.round(cell.value * 100)); cell.numFmt = '0%'; paint(cell, b[1], b[2]);
+      }
       if (cell.value === 'Pass') cell.font = { bold: true, color: { argb: 'FF16A34A' } };
       if (cell.value === 'Not Pass') cell.font = { bold: true, color: { argb: 'FFDC2626' } };
     }
   }
-  P.forEach(function (p, k) { var cp = compare(p); if (cp) paint(ws.getCell(k + 3, tot), CMP[cp.k][1], CMP[cp.k][2]); });
-  ws.getRow(2).height = 40;
-  [6, 26, 14, 10, 18, 26, 14, 12, 12, 12, 12, 16, 20].forEach(function (w, k) { ws.getColumn(k + 1).width = w; });
+  if (nc) P.forEach(function (p, k) { var cp = compare(p); if (cp) paint(ws.getCell(k + 3, tot), CMP[cp.k][1], CMP[cp.k][2]); });
+  ws.getRow(1).height = 24; ws.getRow(2).height = 78;
+  [6, 26, 13, 10, 18, 26, 14].forEach(function (w, k) { ws.getColumn(k + 1).width = w; });
+  for (c = ni + 1; c <= tot; c++) ws.getColumn(c).width = 12;
+  if (nc) ws.getColumn(tot).width = 18;
   ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:2' };
-  // every answer, one row per attempt
   var wa = wb.addWorksheet(L.answers.slice(0, 30), { views: [{ state: 'frozen', ySplit: 1 }] });
   var Q = [['pre', X.pre], ['post', X.post]].reduce(function (all, x) {
-    return all.concat(x[1].filter(function (q) { return q.t !== 'section'; }).map(function (q) { return { set: x[0], q: q }; }));
+    return X.course[x[0]] ? all.concat(x[1].filter(function (q) { return q.t !== 'section'; }).map(function (q) { return { set: x[0], q: q }; })) : all;
   }, []);
-  wa.addRow(['Timestamp', L.session, 'Set', L.emp, L.name, 'Workshop', 'Level', L.sumPts, 'Total'].concat(Q.map(function (x) { return (x.set === 'pre' ? L.pre : L.post) + ': ' + (lang === 'cn' ? x.q.cn : x.q.th); })));
+  wa.addRow(['Timestamp', L.session, 'Set', L.emp, L.name, 'Workshop', 'Level', L.sumPts, 'Total'].concat(Q.map(function (x) { return L[x.set] + ': ' + (lang === 'cn' ? x.q.cn : x.q.th); })));
   rows().forEach(function (r) {
     var ans = {}; try { ans = JSON.parse(r[R.ans] || '{}'); } catch (e) {}
-    wa.addRow([typeof r[R.t] === 'number' ? new Date(r[R.t]) : r[R.t], sessText(sess(r[R.s]), lang), r[R.set] === 'post' ? L.post : L.pre, String(r[R.emp]), r[R.name],
+    wa.addRow([typeof r[R.t] === 'number' ? new Date(r[R.t]) : r[R.t], sessText(sess(r[R.s]), lang), L[r[R.set] === 'post' ? 'post' : 'pre'], String(r[R.emp]), r[R.name],
       deptName(r[R.dept], r[R.other], L), L.posO[r[R.lv] - 1] || '', r[R.sc], r[R.tot]].concat(Q.map(function (x) { return x.set === r[R.set] ? answerText(x.q, ans[x.q.id]) : ''; })));
   });
   wa.getRow(1).eachCell(function (c) { paint(c, '0B1F8F', 'FFFFFF'); });
@@ -200,12 +291,11 @@ function exportXlsx() {
     document.body.appendChild(a); a.click(); a.remove();
   });
 }
-fSess.onchange = fDept.onchange = draw;
+fSess.onchange = function () { chrome(); draw(); };
+fDept.onchange = draw;
 fLang.onchange = function () { lang = fLang.value; setLang(lang); chrome(); draw(); };
 document.getElementById('bX').onclick = exportXlsx;
-document.getElementById('bR').onclick = function () {
-  google.script.run.withSuccessHandler(function (d) { X = d; chrome(); draw(); }).cdashData(D.c);
-};
+document.getElementById('bR').onclick = function () { google.script.run.withSuccessHandler(function (d) { X = d; chrome(); draw(); }).cdashData(D.c); };
 chrome(); draw();
 </script>
 </body>
