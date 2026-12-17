@@ -36,6 +36,7 @@ their name (`testFind`), shows their details and pre-test score (level: 0–50% 
 the pass mark, then "Start" opens the questions. The details saved with the post-test always come from the pre-test.
 A device that took a test remembers that employee ID in the browser (a web app cannot see IP addresses) and brings the person up directly.
 Each test can be taken 3 times per employee ID; the results table shows each person's best round (the later one on a tie).
+The last column of the table compares post-test with pre-test per person: better (green), worse (red), same (yellow).
 
 Links from the existing pages (edits made directly in the Apps Script project):
 

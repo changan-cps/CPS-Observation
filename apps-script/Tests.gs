@@ -152,7 +152,8 @@ var TEST_TXT = {
     dashTitle: 'ผลแบบทดสอบก่อน–หลังเรียน', people: 'คน', avg: 'คะแนนเฉลี่ย', both: 'ทำครบทั้งสองครั้ง',
     change: 'เปลี่ยนแปลง', bySec: 'ตอบถูกรายหมวด', byDept: 'สรุปตาม Workshop', byQ: 'ตอบถูกรายข้อ', list: 'ผลรายบุคคล',
     search: 'ค้นหารหัสพนักงาน / ชื่อ', none: 'ยังไม่มีข้อมูล', allDept: 'ทุก Workshop', q: 'คำถาม', date: 'วันที่',
-    refresh: 'รีเฟรช', excel: 'ดาวน์โหลด Excel', admin: 'จัดการ (Google Sheet)', pts: 'คะแนน'
+    refresh: 'รีเฟรช', excel: 'ดาวน์โหลด Excel', admin: 'จัดการ (Google Sheet)', pts: 'คะแนน',
+    cmpCol: 'เปรียบเทียบคะแนน ก่อน–หลังเรียน', up: 'ดีขึ้น', down: 'แย่ลง', even: 'เท่าเดิม'
   },
   cn: {
     preTitle: 'CPS 课前测试', postTitle: 'CPS 课后测试',
@@ -177,7 +178,8 @@ var TEST_TXT = {
     dashTitle: '课前–课后测试结果', people: '人', avg: '平均分', both: '两次都完成',
     change: '变化', bySec: '各部分正确率', byDept: '按车间汇总', byQ: '各题正确率', list: '个人成绩',
     search: '搜索工号 / 姓名', none: '暂无数据', allDept: '全部车间', q: '题目', date: '日期',
-    refresh: '刷新', excel: '下载 Excel', admin: '管理 (Google Sheet)', pts: '分'
+    refresh: '刷新', excel: '下载 Excel', admin: '管理 (Google Sheet)', pts: '分',
+    cmpCol: '课前–课后成绩对比', up: '提高', down: '下降', even: '持平'
   }
 };
 // Workshop list of the tests, in the order shown. A number = that workshop of the survey (name from its "Questions" sheet:
