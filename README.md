@@ -29,3 +29,8 @@ To install in the Apps Script project of CPS Survey:
 
 The 15 questions are created in a `TestQuestions` sheet on first use and can be edited there
 (`question | correct answer | wrong | wrong | wrong`). Answers go to the `Tests` sheet; pre and post are matched by employee ID.
+
+Links from the existing pages (edits made directly in the Apps Script project):
+
+- `Survey.html`, home screen: after the "view data" link, links to `?page=pre` and `?page=post`.
+- `Dashboard.html`, top bar: links to `?page=pre`, `?page=post` and `?page=test`.

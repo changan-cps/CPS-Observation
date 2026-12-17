@@ -55,6 +55,7 @@
   <select id="fLang"><option value="th">ไทย</option><option value="cn">中文</option></select>
   <button id="bCsv"></button>
   <button id="bRef"></button>
+  <a class="lk2" id="lkDash" target="_top">📊 Survey Dashboard</a>
   <a class="lk2" id="lkAdmin" target="_blank"></a>
   <span class="upd" id="upd"></span>
 </div>
@@ -69,6 +70,7 @@ document.getElementById('hl').src = 'data:image/webp;base64,' + D.helmet;
 document.getElementById('lkPre').href = D.url + '?page=pre';
 document.getElementById('lkPost').href = D.url + '?page=post';
 document.getElementById('lkAdmin').href = D.sheet;
+document.getElementById('lkDash').href = D.url + '?page=dash';
 fLang.onchange = function () { lang = fLang.value; L = D.txt[lang]; chrome(); draw(); };
 fDept.onchange = draw;
 document.getElementById('bRef').onclick = load;
