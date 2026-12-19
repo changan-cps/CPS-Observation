@@ -44,7 +44,7 @@ var app = document.getElementById('app');
 
 function course(id) { return H.courses.filter(function (c) { return c.id === id; })[0]; }
 function surveyLink(x) { return /^https?:\/\//.test(x) ? x : link('page=' + encodeURIComponent(x || 'survey')); }
-function testLink(c, set, s) { return link('page=ct&c=' + encodeURIComponent(c) + '&set=' + set + (s ? '&s=' + encodeURIComponent(s) : '')); }
+function testLink(c, set, s) { return link('page=ct&course=' + encodeURIComponent(c) + '&set=' + set + (s ? '&s=' + encodeURIComponent(s) : '')); }
 function back(to) { return '<button class="btn s sm" data-v="' + to + '">← ' + esc(L.back) + '</button>'; }
 
 function render() {
@@ -86,9 +86,9 @@ function render() {
       '<div class="nav" style="margin-bottom:8px">' +
       (c.pre ? '<a class="btn p" href="' + esc(testLink(c.id, 'pre')) + '">' + esc(L.pre) + '</a>' : '') +
       (c.post ? '<a class="btn p" href="' + esc(testLink(c.id, 'post')) + '">' + esc(L.post) + '</a>' : '') + '</div>' +
-      '<div class="nav"><a class="btn s sm" href="' + esc(link('page=cdash&c=' + encodeURIComponent(c.id))) + '">📊 ' + esc(L.results) + '</a>' +
+      '<div class="nav"><a class="btn s sm" href="' + esc(link('page=cdash&course=' + encodeURIComponent(c.id))) + '">📊 ' + esc(L.results) + '</a>' +
       '<button class="btn s sm" data-qr="">🔳 ' + esc(L.qr) + '</button>' +
-      '<a class="btn s sm" href="' + esc(link('page=cedit&c=' + encodeURIComponent(c.id))) + '">✏️ ' + esc(L.edit) + '</a></div>';
+      '<a class="btn s sm" href="' + esc(link('page=cedit&course=' + encodeURIComponent(c.id))) + '">✏️ ' + esc(L.edit) + '</a></div>';
     h += '<h3>📅 ' + esc(L.sessions) + '</h3>';
     h += c.sessions.length ? c.sessions.map(function (s) {
       return '<div class="sess' + (s.date === H.today ? ' now' : '') + '"><div class="when">' + (s.date === H.today ? '🟢 ' + esc(L.today) + ' · ' : '') + esc(sessText(s, lang)) + '</div>' +

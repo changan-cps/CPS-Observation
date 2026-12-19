@@ -145,7 +145,7 @@ function findRes() {
   if (finding) return '<div class="sub">' + esc(L.finding) + '</div>';
   if (!found) return '';
   if (!found.list.length) return '<div class="note">' + esc(fill(L.notFound, { q: found.q })) + '<br><b>' + esc(L.needPre) + '</b></div>' +
-    '<a class="btn s" style="display:block" href="' + esc(link('page=ct&c=' + encodeURIComponent(C.id) + '&set=pre' + (sid ? '&s=' + encodeURIComponent(sid) : ''))) + '">' + esc(L.goPre) + '</a>';
+    '<a class="btn s" style="display:block" href="' + esc(link('page=ct&course=' + encodeURIComponent(C.id) + '&set=pre' + (sid ? '&s=' + encodeURIComponent(sid) : ''))) + '">' + esc(L.goPre) + '</a>';
   return '<div class="sub" style="margin-top:10px">' + esc(L.pickOne) + '</div><div class="picks">' + found.list.map(function (p, i) {
     return '<button class="pick" data-pick="' + i + '"><b>' + esc(p.name) + '</b><small>' + esc(mask(p.emp) + ' · ' + (deptName(p.dept, p.deptOther, L) || '–') + ' · ' + (L.posO[p.pos - 1] || '')) + '</small></button>'; }).join('') + '</div>';
 }

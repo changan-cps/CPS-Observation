@@ -18,8 +18,8 @@ https://changan-cps.github.io/CPS-Observation/ now opens a home page (`?page=hom
 
 - **แบบสำรวจประจำปี** → list of years → the survey (`?page=survey`) and its dashboard (`?page=dash`) of that year.
   Years are kept in the `Surveys` sheet (or edited from the home page with the admin password); a link is a page name or a full URL.
-- **แบบทดสอบการอบรม** → list of courses → one course (`?page=course&c=<id>`): its training sessions (date, time, place, trainer),
-  pre-test / post-test links and QR codes per session, results (`?page=cdash&c=<id>`) and the editor (`?page=cedit&c=<id>`).
+- **แบบทดสอบการอบรม** → list of courses → one course (`?page=course&course=<id>`): its training sessions (date, time, place, trainer),
+  pre-test / post-test links and QR codes per session, results (`?page=cdash&course=<id>`) and the editor (`?page=cedit&course=<id>`).
   The original CPS pre/post-test is listed there too with its own pages.
 
 Course editor (admin password, Script Property `ADMIN_PASS`): course name (ไทย / 中文), pre-test and/or post-test, post-test with
@@ -27,7 +27,7 @@ the same or its own questions, pass mark %, attempts per person, option shufflin
 single choice with answer key, multiple choice (checkbox), short text, rating 1–5 and section headers; questions can be pasted
 as text (`question | correct | wrong | …`, `# section`, `|| 中文 …`). Only choice questions with a marked answer are scored.
 
-Taking a test (`?page=ct&c=<id>&set=pre|post[&s=<session>]`): pick the session (unless the link has it), fill in the details,
+Taking a test (`?page=ct&course=<id>&set=pre|post[&s=<session>]`): pick the session (unless the link has it), fill in the details,
 answer. A course with a pre-test only lets people who took it do the post-test (found by any part of ID or name). No answer key
 is shown or sent to the page. Results: per person best round, before/after comparison, filters by session and workshop,
 Excel with the score table and every answer.

@@ -85,7 +85,7 @@ function render() {
   else if (tab === 'sess') h += sessView();
   else h += formView(tab);
   h += '<div class="sticky"><div class="msg" id="msg"></div><div class="nav">' +
-    '<a class="btn s" href="' + esc(c.id ? link('page=course&c=' + encodeURIComponent(c.id)) : link('page=home&v=train')) + '">← ' + esc(L.back) + '</a>' +
+    '<a class="btn s" href="' + esc(c.id ? link('page=course&course=' + encodeURIComponent(c.id)) : link('page=home&v=train')) + '">← ' + esc(L.back) + '</a>' +
     '<button class="btn p" data-save="1">💾 บันทึก</button></div></div>';
   app.innerHTML = h;
 }
@@ -273,7 +273,7 @@ function save(b, leave) {
     busy = false; M.course.id = r.id;
     if (leave) { var a = document.createElement('a'); a.href = link('page=home&v=train'); a.target = '_top'; document.body.appendChild(a); a.click(); return; }
     // reload so new sessions get their IDs
-    google.script.run.withSuccessHandler(function (d) { M.sessions = d.sessions; render(); flash('✅ บันทึกแล้ว · ลิงก์หลักสูตร: ' + link('page=course&c=' + r.id)); }).adminLoad(pass, r.id);
+    google.script.run.withSuccessHandler(function (d) { M.sessions = d.sessions; render(); flash('✅ บันทึกแล้ว · ลิงก์หลักสูตร: ' + link('page=course&course=' + r.id)); }).adminLoad(pass, r.id);
   }).withFailureHandler(function (e) { busy = false; b.disabled = false; b.textContent = '💾 บันทึก'; var m = document.getElementById('msg'); m.textContent = adminErr(e); m.style.display = 'block'; })
     .adminSave(pass, M);
 }

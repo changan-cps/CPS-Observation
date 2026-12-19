@@ -3,10 +3,10 @@
 // Pages (all through the same web app URL):
 //   (no page) or ?page=home        home: annual survey (by year) or training tests (by course)
 //   ?page=home&v=train | v=survey   home opened on the course list / the year list
-//   ?page=course&c=<id>            one course: its sessions, test links, QR codes, dashboard
-//   ?page=ct&c=<id>&set=pre|post[&s=<session id>]   take a course test
-//   ?page=cdash&c=<id>             results of one course
-//   ?page=cedit[&c=<id>]           create / edit a course, its sessions and its questions (admin password)
+//   ?page=course&course=<id>            one course: its sessions, test links, QR codes, dashboard
+//   ?page=ct&course=<id>&set=pre|post[&s=<session id>]   take a course test
+//   ?page=cdash&course=<id>             results of one course
+//   ?page=cedit[&course=<id>]           create / edit a course, its sessions and its questions (admin password)
 // The old CPS pre/post-test pages (?page=pre, post, test) are unchanged and listed as a course on the home page.
 //
 // Code.gs needs one line, as the first line inside doGet(e) (it replaces the line of the pre/post-test):
@@ -34,7 +34,7 @@ function routePage_(e, page) {
   if (!files[page]) return null;   // survey, dash and anything else: Code.gs
   var p = (e && e.parameter) || {}, base = p.base || '';
   var d = { page: page, url: /^https:\/\/changan-cps\.github\.io\//.test(base) ? base : ScriptApp.getService().getUrl(),
-            v: p.v || '', c: p.c || '', s: p.s || '', set: p.set === 'post' ? 'post' : 'pre', txt: ctTxt_() };
+            v: p.v || '', c: p.course || '', s: p.s || '', set: p.set === 'post' ? 'post' : 'pre', txt: ctTxt_() };
   d.helmet = HtmlService.createHtmlOutputFromFile('Helmet').getContent().replace(/\s/g, '');
   if (page === 'home' || page === 'course') { d.home = homeData(); d.mascot = HtmlService.createHtmlOutputFromFile('Mascot').getContent().replace(/\s/g, ''); }
   if (page === 'ct') { d.cfg = ctConfig_(d.c, d.set); d.mascot = HtmlService.createHtmlOutputFromFile('Mascot').getContent().replace(/\s/g, ''); }

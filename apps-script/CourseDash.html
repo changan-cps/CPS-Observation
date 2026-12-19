@@ -83,7 +83,7 @@ var CMP = { up: ['▲', 'C6EFCE', '006100'], down: ['▼', 'FFC7CE', '9C0006'], 
 var qrPick = ''; try { qrPick = localStorage.getItem('cpsCourseQr') || ''; } catch (e) {}
 function num(v) { return v === '' || v == null ? '' : String(Math.round(v * 100) / 100); }
 function sess(id) { return X.sessions.filter(function (s) { return s.id === id; })[0]; }
-function testUrl(set) { return link('page=ct&c=' + encodeURIComponent(X.course.id) + '&set=' + set + (fSess.value ? '&s=' + encodeURIComponent(fSess.value) : '')); }
+function testUrl(set) { return link('page=ct&course=' + encodeURIComponent(X.course.id) + '&set=' + set + (fSess.value ? '&s=' + encodeURIComponent(fSess.value) : '')); }
 function sets() { return ['pre', 'post'].filter(function (k) { return X.course[k]; }); }
 
 function chrome() {
@@ -95,7 +95,7 @@ function chrome() {
   lq.textContent = '📝 ' + L.postS; lq.href = testUrl('post'); lq.style.display = X.course.post ? '' : 'none';
   document.getElementById('bX').textContent = '⬇ ' + L.excel;
   document.getElementById('bR').textContent = '⟳ ' + L.refresh;
-  var lc = document.getElementById('lkCourse'); lc.textContent = '🎓 ' + nm(X.course, lang); lc.href = link('page=course&c=' + encodeURIComponent(X.course.id));
+  var lc = document.getElementById('lkCourse'); lc.textContent = '🎓 ' + nm(X.course, lang); lc.href = link('page=course&course=' + encodeURIComponent(X.course.id));
   var lh = document.getElementById('lkHome'); lh.textContent = '🏠 ' + L.home; lh.href = link('page=home&v=train');
   var ls = document.getElementById('lkSheet'); ls.textContent = '⚙ Google Sheet'; ls.href = X.sheet;
   var sv = fSess.value, dv = fDept.value;
