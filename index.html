@@ -22,7 +22,11 @@
   var q = new URLSearchParams(location.search);
   q.set('base', location.origin + location.pathname);
   if (q.get('page') === 'dash') document.title = 'CPS Survey Dashboard';
-  document.getElementById('app').src = EXEC + '?' + q.toString();
+  // Load without Google sign-in cookies: with several Google accounts signed in, Google shows "cannot open the file" instead of the app.
+  // Browsers without this feature (Safari, Firefox) ignore it and load the app as before.
+  var app = document.getElementById('app');
+  app.credentialless = true;
+  app.src = EXEC + '?' + q.toString();
 </script>
 </body>
 </html>
