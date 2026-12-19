@@ -353,8 +353,9 @@ function ctClean_(form) {   // keep only what the editor is meant to store
   return { items: items };
 }
 
-function adminSave(pass, d) {
-  ctAdmin_(pass);
+function adminSave(pass, d) { ctAdmin_(pass); return ctSave_(d); }
+
+function ctSave_(d) {
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -405,4 +406,42 @@ function adminSurveys(pass, list) {
   });
   if (rows.length) sh.getRange(2, 1, rows.length, CT_HEAD.Surveys.length).setNumberFormat('@').setValues(rows);
   return homeData().surveys;
+}
+
+// ---------- one-time setup: the CPS course ----------
+// Run setupCpsCourse once in the Apps Script editor (choose it in the function list → Run).
+// It makes the course "CPS" from the CPS question sheets (TestQuestions = pre-test, TestQuestionsPost = post-test),
+// with the 5 CPS sections, 1 point per pre-test question, 0.5 per post-test question, pass at 80%, 3 attempts,
+// and two training days. Running it again updates the same course and days (answers already given stay).
+// Dates, times and place can be changed later on the course editor page (แก้ไขหลักสูตร → รอบการอบรม).
+var CPS_COURSE_DAYS = ['2026-12-22', '2026-12-23'];
+
+function setupCpsCourse() {
+  var ss = ss_();
+  function form(type, pts) {
+    var bank = testBank_(ss, type), items = [];
+    TEST_SEC.forEach(function (x, i) {
+      var n = i + 1, sec = bank.sec[n] || { th: x[0], cn: x[1] };
+      items.push({ id: 's' + n, t: 'section', th: { q: sec.th }, cn: { q: sec.cn } });
+      bank.qs.filter(function (q) { return q.s === n; }).forEach(function (q) {
+        items.push({ id: q.k, t: 'choice', th: { q: q.th[0], o: q.th.slice(1) }, cn: { q: q.cn[0], o: q.cn.slice(1) }, a: [0], p: pts, r: true });
+      });
+    });
+    bank.qs.filter(function (q) { return !(q.s >= 1 && q.s <= TEST_SEC.length); }).forEach(function (q) {   // questions without a section number
+      items.push({ id: q.k, t: 'choice', th: { q: q.th[0], o: q.th.slice(1) }, cn: { q: q.cn[0], o: q.cn.slice(1) }, a: [0], p: pts, r: true });
+    });
+    return { items: items, same: !!bank.same };
+  }
+  var pre = form('pre', TEST_POINTS.pre), post = form('post', TEST_POINTS.post);
+  var out = ctSave_({
+    course: { id: 'CPS', th: 'CPS (Changan Production System)', cn: 'CPS（长安生产方式）',
+              dth: 'หลักสูตรอบรม CPS 2 วัน · แบบทดสอบก่อนเรียน 15 ข้อ และหลังเรียน 30 ข้อ (เต็ม 15 คะแนน) · ผ่านเมื่อได้ 12 คะแนนขึ้นไป',
+              dcn: 'CPS 两天培训 · 课前测试 15 题，课后测试 30 题（满分 15 分）· 12 分及以上通过',
+              pre: true, post: true, postSame: post.same, passPct: TEST_PASS.post * 100, maxTry: TEST_MAX.post, shuffle: true, active: true },
+    pre: pre, post: post.same ? pre : post,
+    sessions: CPS_COURSE_DAYS.map(function (d, i) { return { id: 'CPS-D' + (i + 1), date: d, note: 'วันที่ ' + (i + 1) }; })
+  });
+  Logger.log('Course ' + out.id + ': pre-test ' + pre.items.filter(function (q) { return q.t === 'choice'; }).length +
+             ' questions, post-test ' + post.items.filter(function (q) { return q.t === 'choice'; }).length + ' questions, days ' + CPS_COURSE_DAYS.join(', '));
+  return out;
 }
